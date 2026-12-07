@@ -1,81 +1,81 @@
 ---
 name: redteam-attack-technique-map
-description: MITRE ATT&CK 技术 → 本演练台既有技能的映射表，用于判断当前处在哪一阶段、下一步该调哪个技能，避免重复搜集或漏阶段
-whenToUse: 拿到 5 阶段（recon/internet/boundary/internal/target）中的任一阶段任务，需要选具体技术路线与对应本地技能时
+description: Mapping from MITRE ATT&CK techniques to the skills this range already has, used to judge which stage you are in and which skill to call next, avoiding duplicate collection or a skipped stage
+whenToUse: When you are handed a task in any of the five stages (recon/internet/boundary/internal/target) and need a concrete technique path plus the matching local skill
 role: exploit
 enabled: true
 source: MITRE ATT&CK Techniques (3395 entries)
 ---
 
-# ATT&CK 技术 → 本地技能映射
+# ATT&CK technique → local skill map
 
-## 侦察（Reconnaissance / TA0043）
+## Reconnaissance (TA0043)
 
-| 技术 | 内容 | 本地技能 |
+| Technique | Content | Local skill |
 |---|---|---|
-| T1595 | 主动扫描 | active-scan、nuclei-scan |
-| T1592 | 收集目标主机信息 | web-fingerprint |
-| T1590 | 收集网络信息（网段/路由/DNS） | passive-recon |
-| T1589 | 收集身份信息（邮箱/账号） | passive-recon |
-| T1593/T1596 | 搜索开放网站/公开情报 | fofa-recon |
+| T1595 | Active scanning | active-scan, nuclei-scan |
+| T1592 | Gather target host information | web-fingerprint |
+| T1590 | Gather network information (segments/routes/DNS) | passive-recon |
+| T1589 | Gather identity information (emails/accounts) | passive-recon |
+| T1593/T1596 | Search open websites/public intelligence | fofa-recon |
 
-## 资源开发与初始访问（TA0001）
+## Resource development and initial access (TA0001)
 
-| 技术 | 内容 | 本地技能 |
+| Technique | Content | Local skill |
 |---|---|---|
-| T1190 | 利用面向公众的应用 | nuclei-scan、unauth-exploit |
-| T1133 | 外部远程服务（VPN/RDP/SSH 暴露） | credential-attack |
-| T1078 | 有效账号 | credential-attack |
-| T1566 | 钓鱼（仅在授权且有明确范围时） | 无默认技能，需单独评估 |
+| T1190 | Exploit a public-facing application | nuclei-scan, unauth-exploit |
+| T1133 | External remote services (exposed VPN/RDP/SSH) | credential-attack |
+| T1078 | Valid accounts | credential-attack |
+| T1566 | Phishing (only when authorized with a clear scope) | no default skill; assess separately |
 
-## 发现（Discovery / TA0007）
+## Discovery (TA0007)
 
-| 技术 | 内容 | 本地技能 |
+| Technique | Content | Local skill |
 |---|---|---|
-| T1046 | 网络服务发现 | fscan-intranet、gogo-intranet |
-| T1018 | 远程系统发现 | fscan-intranet |
-| T1082/T1016 | 系统信息/网络配置查询 | shell-handler |
-| T1087 | 账号发现 | lateral-movement |
+| T1046 | Network service discovery | fscan-intranet, gogo-intranet |
+| T1018 | Remote system discovery | fscan-intranet |
+| T1082/T1016 | System information / network configuration discovery | shell-handler |
+| T1087 | Account discovery | lateral-movement |
 
-## 凭据访问（TA0006）
+## Credential access (TA0006)
 
-| 技术 | 内容 | 本地技能 |
+| Technique | Content | Local skill |
 |---|---|---|
-| T1110 | 暴力破解 | credential-attack |
-| T1552 | 不安全存储的凭据（配置文件/脚本/历史） | credential-attack、unauth-exploit |
-| T1003 | OS 凭据转储 | lateral-movement |
+| T1110 | Brute force | credential-attack |
+| T1552 | Credentials in insecure storage (config files/scripts/history) | credential-attack, unauth-exploit |
+| T1003 | OS credential dumping | lateral-movement |
 
-## 执行、持久化与提权
+## Execution, persistence and privilege escalation
 
-| 技术 | 内容 | 本地技能 |
+| Technique | Content | Local skill |
 |---|---|---|
-| T1059 | 命令与脚本解释器 | shell-handler、webshell-toolkit |
+| T1059 | Command and script interpreter | shell-handler, webshell-toolkit |
 | T1505.003 | Web Shell | webshell-toolkit |
-| T1053 | 计划任务 | lateral-movement |
-| T1543 | 服务/守护进程持久化 | lateral-movement |
-| T1068 | 漏洞提权 | 无通用技能，按组件单独立项 |
+| T1053 | Scheduled task | lateral-movement |
+| T1543 | Service/daemon persistence | lateral-movement |
+| T1068 | Exploit-based privilege escalation | no general skill; scope it per component |
 
-## 横向移动与命令控制（TA0008 / TA0011）
+## Lateral movement and command and control (TA0008 / TA0011)
 
-| 技术 | 内容 | 本地技能 |
+| Technique | Content | Local skill |
 |---|---|---|
-| T1021 | 远程服务（SMB/WinRM/SSH/RDP） | lateral-movement |
-| T1570 | 横向工具传输 | lateral-movement |
-| T1090 | 代理 | frp-tunnel、cn-proxy-pool |
-| T1572 | 协议隧道 | chisel-tunnel、suo5-tunnel |
-| T1071 | 应用层协议 C2 | vps-reverse-shell、shell-handler |
+| T1021 | Remote services (SMB/WinRM/SSH/RDP) | lateral-movement |
+| T1570 | Lateral tool transfer | lateral-movement |
+| T1090 | Proxy | frp-tunnel, cn-proxy-pool |
+| T1572 | Protocol tunneling | chisel-tunnel, suo5-tunnel |
+| T1071 | Application-layer protocol C2 | vps-reverse-shell, shell-handler |
 
-## 收集与外传（TA0009 / TA0010）
+## Collection and exfiltration (TA0009 / TA0010)
 
-| 技术 | 内容 | 本地技能 |
+| Technique | Content | Local skill |
 |---|---|---|
-| T1005 | 本地数据收集 | shell-handler |
-| T1560 | 归档收集数据 | shell-handler |
-| T1041 | 通过 C2 通道外传 | vps-reverse-shell |
+| T1005 | Data from the local system | shell-handler |
+| T1560 | Archive collected data | shell-handler |
+| T1041 | Exfiltration over a C2 channel | vps-reverse-shell |
 
-## 阶段对齐纪律
+## Stage-alignment discipline
 
-1. 先确定当前阶段（recon / internet / boundary / internal / target），再选技术，不要跳阶段直接打内网。
-2. 每个技术动作都要留下可复核的证据（请求、回显、文件），否则该步骤不计为已执行。
-3. 隧道与代理只在拿到边界立足点后建立，建隧道本身不是成果，进入内网并取到证据才是。
-4. 缺少对应技能的技术（T1566 钓鱼、T1068 提权）不默认执行，需单独确认范围后立项。
+1. Fix the current stage first (recon / internet / boundary / internal / target), then pick the technique; never skip stages and hit the internal network directly.
+2. Every technique action must leave reviewable evidence (request, output, file); otherwise the step does not count as executed.
+3. Tunnels and proxies are built only after a boundary foothold exists; building the tunnel is not the result — reaching the internal network and obtaining evidence is.
+4. Techniques with no matching skill (T1566 phishing, T1068 privilege escalation) are not executed by default; they need their own scope confirmation and task.

@@ -1,44 +1,44 @@
 /*
-组合示例: [前端加密对抗] RSA-OAEP + AES-GCM 混合加密, fuzztag 加密请求 + mirrorHTTPFlow 解密响应
-关键词: 前端加密, 混合加密, RSA-OAEP, AES-GCM, fuzztag, mirrorHTTPFlow, 让用户看到明文, 动态公钥, 序列
-适用场景: 最严密的一类防护 —— 先 GET 拿服务器公钥, 用 AES-GCM 加密真实数据, 再用 RSA-OAEP 包裹 AES 的
-         key/iv 一起发出; 响应同样是密文。本组合: fuzztag 负责加密请求, mirrorHTTPFlow 负责解密响应,
-         把明文结果提取出来让你一眼看出爆破是否成功
-参考: yak-project-public 177 渗透测试高级技巧(二) 对抗前端动态密钥与非对称加密防护
+Combo example: [front-end crypto countermeasures] RSA-OAEP + AES-GCM hybrid encryption, fuzztag encrypts the request and mirrorHTTPFlow decrypts the response
+Keywords: front-end encryption, hybrid encryption, RSA-OAEP, AES-GCM, fuzztag, mirrorHTTPFlow, show the user plaintext, dynamic public key, sequences
+Scenario: the tightest class of protection — GET the server's public key first, encrypt the real data with AES-GCM, then wrap the AES
+         key/iv with RSA-OAEP and send them together; the response is ciphertext too. This combo: fuzztag encrypts the request, mirrorHTTPFlow
+         decrypts the response and extracts the plaintext result so a glance tells you whether the brute force succeeded
+Reference: yak-project-public 177 advanced penetration-testing techniques (part 2), countering front-end dynamic keys and asymmetric encryption
 
-配合 Web Fuzzer 序列使用:
-  Step[0] GET /crypto/js/rsa/generator  -> 数据提取器提取 publicKey / privateKey
+Used together with a Web Fuzzer sequence:
+  Step[0] GET /crypto/js/rsa/generator  -> the data extractor pulls publicKey / privateKey
   Step[1] POST .../aes-gcm  body:
     {"data":"{{yak(aesGCM|abc)}}","iv":"aaaaaaaaaaaa",
      "encryptedIV":"{{yak(rsaOAEP_iv|{{params(publicKey)}})}}",
      "encryptedKey":"{{yak(rsaOAEP_key|{{params(publicKey)}})}}"}
 
-!! 并发安全: AES_KEY/AES_IV 是只读常量; publicKey/privateKey 走函数入参(序列变量), 不写共享全局 !!
+!! Concurrency safety: AES_KEY/AES_IV are read-only constants; publicKey/privateKey travel as function arguments (sequence variables), nothing shared is written !!
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-// 只读常量: 客户端自选的 AES-GCM 密钥/IV (硬编码方便测试; 真实场景可固定), 加载一次后不修改
-// AES-GCM: key 16 字节, NonceSize12 要求 iv 12 字节
-// 关键词: 只读常量, 并发安全
+// read-only constants: the AES-GCM key/IV the client picked (hardcoded for easy testing; can be fixed in real scenarios), never modified after load
+// AES-GCM: key is 16 bytes, NonceSize12 requires a 12-byte iv
+// keyword: read-only constants, concurrency safety
 AES_KEY = "aaaaaaaaaaaaaaaa"
 AES_IV = "aaaaaaaaaaaa"
 
-// --- 请求侧: 供 {{yak(...)}} fuzztag 调用的加密函数 (纯函数, 入参来自序列变量) ---
-// 用 AES-GCM 加密真实数据
+// --- request side: the encryption functions {{yak(...)}} fuzztags call (pure functions; arguments come from sequence variables) ---
+// encrypt the real data with AES-GCM
 aesGCM = func(data) {
     return codec.EncodeBase64(codec.AESGCMEncryptWithNonceSize12(AES_KEY, data, AES_IV)~)
 }
-// 用服务器公钥 RSA-OAEP 包裹 AES key
+// wrap the AES key with the server's public key via RSA-OAEP
 rsaOAEP_key = func(pem) {
     return codec.EncodeBase64(codec.RSAEncryptWithOAEP(pem, AES_KEY)~)
 }
-// 用服务器公钥 RSA-OAEP 包裹 AES iv
+// wrap the AES iv with the server's public key via RSA-OAEP
 rsaOAEP_iv = func(pem) {
     return codec.EncodeBase64(codec.RSAEncryptWithOAEP(pem, AES_IV)~)
 }
 
-// --- 响应侧: 解密响应让用户看到明文, 并把结果提取成 Fuzzer 变量 ---
-// mirrorHTTPFlow(req, rsp, params) -> map; params 含序列里提取的 privateKey
+// --- response side: decrypt the response so the user sees plaintext, and extract the result into Fuzzer variables ---
+// mirrorHTTPFlow(req, rsp, params) -> map; params carries the privateKey extracted in the sequence
 mirrorHTTPFlow = func(req, rsp, params) {
     out = {}
     body = poc.GetHTTPPacketBody(rsp)
@@ -50,12 +50,12 @@ mirrorHTTPFlow = func(req, rsp, params) {
         return out
     }
     pem = params["privateKey"]
-    // 用私钥 RSA-OAEP 解出响应里的 AES key/iv, 再 AES-GCM 解出明文
+    // unwrap the response's AES key/iv with the private key via RSA-OAEP, then decrypt the plaintext with AES-GCM
     key = codec.RSADecryptWithOAEP(pem, codec.DecodeBase64(obj["encryptedKey"])~)~
     iv = codec.RSADecryptWithOAEP(pem, codec.DecodeBase64(obj["encryptedIV"])~)~
     plain = codec.AESGCMDecryptWithNonceSize12(key, codec.DecodeBase64(obj["data"])~, iv)~
     out["plaintext"] = string(plain)
-    // 直接判定爆破是否成功, 供结果表一眼区分
+    // verdict on whether the brute force succeeded, so the results table shows it at a glance
     if str.Contains(string(plain), `"success":true`) {
         out["login"] = "SUCCESS"
     }
@@ -63,16 +63,16 @@ mirrorHTTPFlow = func(req, rsp, params) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
-离线生成一对 RSA 密钥, 完整跑通"请求加密 -> 响应解密"两段
+========== self-test block (YAK_MAIN guard) ==========
+Generate an RSA key pair offline and run both halves — "encrypt the request -> decrypt the response" — end to end
 */
 func runSelfTest() {
     log.info("start combo rsa-aesgcm hybrid self test")
 
-    // 服务器下发的密钥对 (Step[0] 提取得到 publicKey / privateKey)
+    // the key pair the server hands out (publicKey / privateKey obtained in Step[0])
     pub, pri = tls.GenerateRSA2048KeyPair()~
 
-    // --- 请求侧自测: fuzztag 函数输出可被服务器(用私钥)还原 ---
+    // --- request-side self-test: the fuzztag output can be recovered by the server (with the private key) ---
     encKey = rsaOAEP_key(pub)
     backKey = codec.RSADecryptWithOAEP(pri, codec.DecodeBase64(encKey)~)~
     assert string(backKey) == AES_KEY, "server should recover AES key via private key"
@@ -80,9 +80,9 @@ func runSelfTest() {
     assert encData != "", "aesGCM fuzztag should produce ciphertext"
     log.info("request-side encryption ok")
 
-    // --- 响应侧自测: 构造一个加密响应, mirrorHTTPFlow 解出明文 ---
-    rspKey = "bbbbbbbbbbbbbbbb"  // 服务器为响应自选的 AES key (16)
-    rspIv = "bbbbbbbbbbbb"       // 12 字节
+    // --- response-side self-test: build an encrypted response and let mirrorHTTPFlow recover the plaintext ---
+    rspKey = "bbbbbbbbbbbbbbbb"  // the AES key the server picked for the response (16)
+    rspIv = "bbbbbbbbbbbb"       // 12 bytes
     rspPlain = `{"success":true,"username":"admin"}`
     rspData = codec.EncodeBase64(codec.AESGCMEncryptWithNonceSize12(rspKey, rspPlain, rspIv)~)
     rspEncKey = codec.EncodeBase64(codec.RSAEncryptWithOAEP(pub, rspKey)~)

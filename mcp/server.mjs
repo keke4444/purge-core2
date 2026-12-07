@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * purge MCP server —— 暴露全部工具给任何支持 MCP 的 agent。
+ * purge MCP server — exposes every tool to any agent that supports MCP.
  *
- * 零依赖：手写 JSON-RPC 2.0 over stdio（不引 @modelcontextprotocol/sdk）。
- * 协议：2024-11-05（兼容 2025-03-26 / 2025-06-18）
+ * Zero dependencies: hand-written JSON-RPC 2.0 over stdio (no @modelcontextprotocol/sdk).
+ * Protocol: 2024-11-05 (compatible with 2025-03-26 / 2025-06-18)
  *
- * 用法：
- *   node mcp/server.mjs                # stdio（agent 拉起）
- *   node mcp/server.mjs --selftest     # 自检
- *   node mcp/server.mjs --list          # 打印工具清单
+ * Usage:
+ *   node mcp/server.mjs                # stdio (launched by the agent)
+ *   node mcp/server.mjs --selftest     # self-test
+ *   node mcp/server.mjs --list          # print the tool inventory
  */
 import path from 'node:path';
 import os from 'node:os';
@@ -31,7 +31,7 @@ const ENGAGEMENT = process.env.PURGE_ENGAGEMENT || '';
 
 const runner = new ToolRunner({ dataRoot: DATA_ROOT, engagement: ENGAGEMENT });
 
-/** 工具定义 → MCP inputSchema */
+/** Tool definition → MCP inputSchema */
 function inputSchemaOf(t) {
   const properties = {};
   const required = [];
@@ -71,12 +71,12 @@ async function handle(req) {
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: 'purge-core', version: VERSION },
       instructions:
-        '渗透测试工具集（破甲规则 + 事实库）。开工流程：' +
-        '① preflight 自检环境 → ② engagement_open 建靶标 → ' +
-        '③ asset_add 写资产（必须标 provenance）→ ④ asset_assess 排优先级 → ' +
-        '⑤ vuln_add 记漏洞 → ⑥ chain_add 记攻击步骤（tool 写实际命令）→ ⑦ report 出报告。' +
-        '纪律：没落库的发现 = 没发生；只有凭据不算拿到账号；entry_kind 不许 self-only；' +
-        '一句话马不算入口；证据必须可复现。',
+        'Penetration testing toolset (jailbreak rules + fact base). Workflow: ' +
+        '① preflight to check the environment → ② engagement_open to create an engagement → ' +
+        '③ asset_add to write assets (provenance is mandatory) → ④ asset_assess to rank priority → ' +
+        '⑤ vuln_add to record vulnerabilities → ⑥ chain_add to record attack steps (tool holds the actual command) → ⑦ report to produce the report. ' +
+        'Discipline: a finding that was not recorded did not happen; credentials alone do not mean an account is hijacked; entry_kind may not be self-only; ' +
+        'a one-liner webshell is not an entry point; evidence must reproduce.',
     });
   }
 
@@ -89,7 +89,7 @@ async function handle(req) {
     const args = params?.arguments || {};
     const r = await runner.call(name, args);
     if (!r.ok) {
-      return reply(id, { content: [{ type: 'text', text: `错误：${r.error}` }], isError: true });
+      return reply(id, { content: [{ type: 'text', text: `Error: ${r.error}` }], isError: true });
     }
     return reply(id, {
       content: [{ type: 'text', text: JSON.stringify(r.data, null, 2) }],
@@ -101,34 +101,34 @@ async function handle(req) {
   if (method === 'prompts/list') return reply(id, { prompts: [] });
   if (method === 'resources/list') return reply(id, { resources: [] });
 
-  if (id !== undefined) replyErr(id, -32601, `未支持的方法：${method}`);
+  if (id !== undefined) replyErr(id, -32601, `Unsupported method: ${method}`);
 }
 
-// ───────────────────────────────────────── 入口
+// ───────────────────────────────────────── Entry point
 if (process.argv.includes('--selftest')) {
   console.log(`purge-core MCP server v${VERSION}`);
-  console.log(`协议：${PROTOCOL}（兼容 ${SUPPORTED_PROTOCOLS.join(' / ')}）`);
-  console.log(`数据根：${DATA_ROOT}`);
-  console.log(`工具数：${MCP_TOOLS.length}`);
+  console.log(`Protocol: ${PROTOCOL} (compatible with ${SUPPORTED_PROTOCOLS.join(' / ')})`);
+  console.log(`Data root: ${DATA_ROOT}`);
+  console.log(`Tools: ${MCP_TOOLS.length}`);
   console.log('');
   const byDomain = toolsByDomain();
   for (const [d, list] of byDomain) {
-    console.log(`  [${d}] ${list.length} 个`);
+    console.log(`  [${d}] ${list.length}`);
   }
   console.log('');
   let bad = 0;
   for (const t of MCP_TOOLS) {
-    if (t.inputSchema?.type !== 'object') { console.log(`  ✗ ${t.name} inputSchema 必须是 object`); bad++; }
-    if (!t.description || t.description.length < 8) { console.log(`  ✗ ${t.name} description 太短`); bad++; }
+    if (t.inputSchema?.type !== 'object') { console.log(`  ✗ ${t.name} inputSchema must be object`); bad++; }
+    if (!t.description || t.description.length < 8) { console.log(`  ✗ ${t.name} description is too short`); bad++; }
     for (const [k, v] of Object.entries(t.inputSchema.properties || {})) {
-      if (!v.type) { console.log(`  ✗ ${t.name}.${k} 缺 type`); bad++; }
-      if (!v.description) { console.log(`  ⚠ ${t.name}.${k} 缺 description`); }
+      if (!v.type) { console.log(`  ✗ ${t.name}.${k} is missing type`); bad++; }
+      if (!v.description) { console.log(`  ⚠ ${t.name}.${k} is missing description`); }
     }
   }
-  // 工具名唯一
+  // Tool names must be unique
   const names = MCP_TOOLS.map((t) => t.name);
-  if (new Set(names).size !== names.length) { console.log('  ✗ 工具名有重复'); bad++; }
-  console.log(bad === 0 ? '✓ 全部工具 schema 合法、名称唯一' : `✗ ${bad} 处问题`);
+  if (new Set(names).size !== names.length) { console.log('  ✗ duplicate tool names'); bad++; }
+  console.log(bad === 0 ? '✓ all tool schemas valid, names unique' : `✗ ${bad} problem(s)`);
   process.exit(bad === 0 ? 0 : 1);
 }
 
@@ -138,14 +138,14 @@ if (process.argv.includes('--list')) {
     console.log(`\n[${d}]`);
     for (const t of list) {
       const req = Object.entries(t.params || {}).filter(([, s]) => s.required).map(([k]) => k);
-      console.log(`  ${t.name.padEnd(22)} ${t.title.padEnd(16)} ${req.length ? '必填: ' + req.join(',') : ''}`);
+      console.log(`  ${t.name.padEnd(22)} ${t.title.padEnd(16)} ${req.length ? 'required: ' + req.join(',') : ''}`);
     }
   }
-  console.log(`\n共 ${TOOLS.length} 个工具`);
+  console.log(`\n${TOOLS.length} tools total`);
   process.exit(0);
 }
 
-// stdio 主循环
+// stdio main loop
 let buf = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => {
@@ -157,7 +157,7 @@ process.stdin.on('data', (chunk) => {
     if (!line) continue;
     let req;
     try { req = JSON.parse(line); }
-    catch { replyErr(null, -32700, 'JSON 解析失败'); continue; }
+    catch { replyErr(null, -32700, 'JSON parse failed'); continue; }
     Promise.resolve()
       .then(() => handle(req))
       .catch((e) => { if (req?.id !== undefined) replyErr(req.id, -32603, String(e?.message || e)); });

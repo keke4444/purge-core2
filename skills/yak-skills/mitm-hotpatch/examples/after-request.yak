@@ -1,18 +1,18 @@
 /*
-示例: [全局管线] afterRequest 响应回写前最后改写
-关键词: afterRequest, MITM 热加载, 返回值提交, 响应回写前, 调试标记
-适用场景: 在响应回写客户端的最后时刻统一打调试标记/补充头, 此 hook 在 hijack response 之后执行
-参考: yak-project-public 031 (2025-10-17) MITM 热加载全流程解析 beforeRequest/afterRequest
+Example: [global pipeline] afterRequest - last rewrite before a response is written back
+Keywords: afterRequest, MITM hot patch, commit via return value, before response write-back, debug marker
+Scenario: stamp a debug marker/add headers uniformly at the last moment before the response is written back to the client; this hook runs after the hijack response
+Reference: yak-project-public 031 (2025-10-17) full walkthrough of the MITM hot patch, beforeRequest/afterRequest
 
-签名: afterRequest(isHttps, oreq, req, orsp, rsp)
-  - orsp: 原始响应; rsp: 经 hijackHTTPResponse(Ex) 改写后的响应
-  - 关键区别: afterRequest 用 return rsp 提交修改 (不是 forward), 返回 nil/不返回则用原 rsp
-  - 执行顺序: hijackHTTPResponseEx(可改写/丢弃) -> afterRequest(回写前最后一刻)
+Signature: afterRequest(isHttps, oreq, req, orsp, rsp)
+  - orsp: the original response; rsp: the response rewritten by hijackHTTPResponse(Ex)
+  - key difference: afterRequest commits with `return rsp` (not forward); returning nil/not returning keeps the original rsp
+  - execution order: hijackHTTPResponseEx (may rewrite/drop) -> afterRequest (last moment before write-back)
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-// 给经过 MITM 的响应统一打一个调试头, 方便客户端确认链路命中了热加载
-// 关键词: poc.ReplaceHTTPPacketHeader, poc.GetStatusCodeFromResponse
+// stamp a debug header on every response passing through MITM so the client can confirm the hot patch was hit
+// keyword: poc.ReplaceHTTPPacketHeader, poc.GetStatusCodeFromResponse
 DEBUG_HEADER = "X-Yak-Mitm"
 
 afterRequest = func(isHttps, oreq, req, orsp, rsp) {
@@ -21,7 +21,7 @@ afterRequest = func(isHttps, oreq, req, orsp, rsp) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start after request mark self test")
@@ -36,7 +36,7 @@ func runSelfTest() {
     log.info("debug mark: " + mark)
     assert str.Contains(mark, "hit"), "debug header should be added"
     assert str.Contains(mark, "status=404"), "status code should be captured"
-    // body 不应被破坏
+    // the body must not be damaged
     assert string(poc.GetHTTPPacketBody(out)) == "no", "response body should remain intact"
 
     log.info("after request mark self test passed")

@@ -1,15 +1,16 @@
 /**
- * 红队事实库 —— JSON 文件存储，零依赖，无 SQLite，无计分。
+ * Red team fact base — JSON file storage, zero dependencies, no SQLite, no scoring.
  *
- * 从 dsh-purge 的 lib/redteam/store-core.js 提取语义，重写为单一 JSON 文件。
- * 保留：靶标工作区、资产、漏洞、战果、证据、攻击链、报告。
- * 去掉：SQLite/FTS5、计分体系（得分点/分值/封顶/去重）、面板 UI、Cordis 服务。
+ * Semantics extracted from lib/redteam/store-core.js in dsh-purge and rewritten as a
+ * single JSON file.
+ * Kept: engagement workspace, assets, vulnerabilities, foothold, evidence, attack chain, report.
+ * Removed: SQLite/FTS5, the scoring system (score points/values/caps/dedup), panel UI, Cordis services.
  *
- * 存储布局：
+ * Storage layout:
  *   <root>/
- *     engagements/<id>/facts.json     ← 一个靶标的全部事实
- *     engagements/<id>/files/          ← 截图、攻击文件
- *     active.json                      ← 当前靶标指针
+ *     engagements/<id>/facts.json     ← all facts for one engagement
+ *     engagements/<id>/files/          ← screenshots, attack files
+ *     active.json                      ← active engagement pointer
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,23 +18,23 @@ import { createHash, randomUUID } from 'node:crypto';
 
 const nowIso = () => new Date().toISOString();
 
-/** 攻击链五阶段（纯流程划分，不含分值） */
+/** The five attack chain stages (pure process division, no score values) */
 export const STAGES = [
-  { code: 'recon', name: '信息收集', ordinal: 1, hint: '资产测绘、指纹、攻击面地图' },
-  { code: 'internet', name: '互联网侧', ordinal: 2, hint: '外网侧拿到账号/权限/数据' },
-  { code: 'boundary', name: '边界突破', ordinal: 3, hint: '建隧道，把能力延伸进内网' },
-  { code: 'internal', name: '内网侧', ordinal: 4, hint: '内网测绘、横向、提权' },
-  { code: 'target', name: '目标达成', ordinal: 5, hint: '拿到指定目标' },
+  { code: 'recon', name: 'Reconnaissance', ordinal: 1, hint: 'Asset mapping, fingerprints, attack surface map' },
+  { code: 'internet', name: 'Internet-facing', ordinal: 2, hint: 'Obtain accounts/privileges/data on the external side' },
+  { code: 'boundary', name: 'Initial access', ordinal: 3, hint: 'Build a tunnel and extend capability into the internal network' },
+  { code: 'internal', name: 'Internal network', ordinal: 4, hint: 'Internal mapping, lateral movement, privilege escalation' },
+  { code: 'target', name: 'Objective', ordinal: 5, hint: 'Obtain the specified objective' },
 ];
 
-/** 靶标名 → 目录安全的 id */
+/** Engagement name → directory-safe id */
 export function slugify(name) {
   const s = String(name || '').trim();
   if (!s) return 'unnamed';
   return s.replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'unnamed';
 }
 
-/** 内网/外网判定 */
+/** Internal/external determination */
 export function scopeOfIp(ip) {
   const s = String(ip || '').trim();
   const m = s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
@@ -75,7 +76,7 @@ export class FactStore {
     fs.mkdirSync(this.dir, { recursive: true });
   }
 
-  // ── 靶标 ──
+  // ── Engagement ──
   engDir(id) { return path.join(this.dir, id); }
   factsPath(id) { return path.join(this.engDir(id), 'facts.json'); }
   activePath() { return path.join(this.root, 'active.json'); }
@@ -102,7 +103,7 @@ export class FactStore {
             chain: (f.chain || []).length,
           },
         });
-      } catch { /* 坏文件跳过 */ }
+      } catch { /* skip corrupted files */ }
     }
     return out.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   }
@@ -142,17 +143,17 @@ export class FactStore {
       if (fs.existsSync(this.factsPath(s))) return s;
       const hit = this.listEngagements().find((e) => e.name === id || e.id === s || e.name.includes(id));
       if (hit) return hit.id;
-      throw new Error(`靶标不存在：${id}`);
+      throw new Error(`Engagement not found: ${id}`);
     }
     const a = this.getActive();
     if (a && fs.existsSync(this.factsPath(a))) return a;
     const list = this.listEngagements();
     if (list.length === 1) return list[0].id;
-    if (list.length === 0) throw new Error('还没有靶标：先跑 open 命令创建一个');
-    throw new Error('未指定靶标，且有多个靶标。用 --engagement 指定，或先跑 use 命令');
+    if (list.length === 0) throw new Error('No engagements yet: run the open command to create one first');
+    throw new Error('No engagement specified and multiple exist. Pass --engagement, or run use first');
   }
 
-  // ── 读写 ──
+  // ── Read/write ──
   _load(id) {
     if (this._cache.has(id)) return this._cache.get(id);
     const f = JSON.parse(fs.readFileSync(this.factsPath(id), 'utf8'));
@@ -169,12 +170,12 @@ export class FactStore {
     this._cache.set(id, facts);
   }
 
-  // ── 资产 ──
+  // ── Assets ──
   addAsset(id, input) {
     const f = this._load(id);
     const ip = String(input.ip || '').trim();
-    if (!ip) throw new Error('asset.ip 必填');
-    if (!input.provenance) throw new Error('asset.provenance 必填（passive|active）');
+    if (!ip) throw new Error('asset.ip is required');
+    if (!input.provenance) throw new Error('asset.provenance is required (passive|active)');
 
     let a = f.assets.find((x) => x.ip === ip);
     if (!a) {
@@ -231,7 +232,7 @@ export class FactStore {
 
   addEdge(id, input) {
     const f = this._load(id);
-    if (!input.src || !input.dst) throw new Error('edge.src / edge.dst 必填');
+    if (!input.src || !input.dst) throw new Error('edge.src / edge.dst is required');
     const e = {
       id: `eg_${randomUUID().slice(0, 8)}`,
       src: input.src, src_kind: input.src_kind || 'asset',
@@ -334,14 +335,14 @@ export class FactStore {
   getAsset(id, assetId) {
     const f = this._load(id);
     const a = f.assets.find((x) => x.id === assetId || x.ip === assetId);
-    if (!a) throw new Error(`资产不存在：${assetId}`);
+    if (!a) throw new Error(`Asset not found: ${assetId}`);
     return a;
   }
 
   assessAsset(id, input) {
     const f = this._load(id);
     const a = f.assets.find((x) => x.id === input.id || x.ip === input.id);
-    if (!a) throw new Error(`资产不存在：${input.id}`);
+    if (!a) throw new Error(`Asset not found: ${input.id}`);
     if (input.priority) a.priority = input.priority;
     if (input.potential) a.potential = input.potential;
     if (input.reason) a.assess_reason = input.reason;
@@ -352,7 +353,7 @@ export class FactStore {
   testAsset(id, input) {
     const f = this._load(id);
     const a = f.assets.find((x) => x.id === input.id || x.ip === input.id);
-    if (!a) throw new Error(`资产不存在：${input.id}`);
+    if (!a) throw new Error(`Asset not found: ${input.id}`);
     if (input.status) a.test_status = input.status;
     if (input.note) a.test_notes.push({ at: nowIso(), note: String(input.note) });
     if (input.blocked) a.blocked_count = (a.blocked_count || 0) + 1;
@@ -396,7 +397,7 @@ export class FactStore {
     const f = this._load(id);
     const days = new Map();
     for (const a of f.assets) {
-      const day = String(a.discovered_at || '').slice(0, 10) || '(未知)';
+      const day = String(a.discovered_at || '').slice(0, 10) || '(unknown)';
       if (!days.has(day)) days.set(day, { day, assets: 0, internal: 0, external: 0 });
       const d = days.get(day);
       d.assets++;
@@ -486,11 +487,11 @@ export class FactStore {
     };
   }
 
-  // ── 漏洞 ──
+  // ── Vulnerabilities ──
   addVuln(id, input) {
     const f = this._load(id);
-    if (!input.title) throw new Error('vuln.title 必填');
-    if (!input.target) throw new Error('vuln.target 必填');
+    if (!input.title) throw new Error('vuln.title is required');
+    if (!input.target) throw new Error('vuln.target is required');
     const v = {
       id: `v_${randomUUID().slice(0, 8)}`,
       title: input.title,
@@ -509,7 +510,7 @@ export class FactStore {
     return v;
   }
 
-  /** 带 cve 时按 (cve, target) 幂等 */
+  /** Idempotent by (cve, target) when a cve is given */
   addVulnIdempotent(id, input) {
     const f = this._load(id);
     if (input.cve) {
@@ -541,17 +542,17 @@ export class FactStore {
   updateVuln(id, vulnId, patch) {
     const f = this._load(id);
     const v = f.vulns.find((x) => x.id === vulnId);
-    if (!v) throw new Error(`漏洞不存在：${vulnId}`);
+    if (!v) throw new Error(`Vulnerability not found: ${vulnId}`);
     Object.assign(v, patch, { updated_at: nowIso() });
     this._save(id, f);
     return v;
   }
 
-  // ── 凭据 / 会话 / WebShell / 隧道 ──
+  // ── Credentials / sessions / WebShells / tunnels ──
   addCredential(id, input) {
     const f = this._load(id);
-    if (!input.host) throw new Error('credential.host 必填');
-    if (!input.source) throw new Error('credential.source 必填（弱口令/注入拖库/配置泄露/凭据复用/默认口令）');
+    if (!input.host) throw new Error('credential.host is required');
+    if (!input.source) throw new Error('credential.source is required (weak credentials/injection dump/config leak/credential reuse/default credentials)');
     const c = {
       id: `c_${randomUUID().slice(0, 8)}`,
       host: input.host, port: input.port || null,
@@ -598,7 +599,7 @@ export class FactStore {
   updateAccess(id, sid, patch) {
     const f = this._load(id);
     const s = f.sessions.find((x) => x.id === sid);
-    if (!s) throw new Error(`会话不存在：${sid}`);
+    if (!s) throw new Error(`Session not found: ${sid}`);
     Object.assign(s, patch, { updated_at: nowIso() });
     this._save(id, f);
     return s;
@@ -606,11 +607,11 @@ export class FactStore {
 
   addWebshell(id, input) {
     const f = this._load(id);
-    if (!input.url) throw new Error('webshell.url 必填');
+    if (!input.url) throw new Error('webshell.url is required');
     if (!['behinder', 'godzilla'].includes(input.shell_type)) {
-      throw new Error('webshell.shell_type 必须是 behinder 或 godzilla（一句话马用户连不上，不算入口）');
+      throw new Error('webshell.shell_type must be behinder or godzilla (the user cannot connect to a one-liner webshell, so it is not an entry point)');
     }
-    if (!input.pass_key) throw new Error('webshell.pass_key 必填');
+    if (!input.pass_key) throw new Error('webshell.pass_key is required');
     const w = {
       id: `w_${randomUUID().slice(0, 8)}`,
       url: input.url, shell_type: input.shell_type, pass_key: input.pass_key,
@@ -631,7 +632,7 @@ export class FactStore {
   updateWebshell(id, wid, patch) {
     const f = this._load(id);
     const w = f.webshells.find((x) => x.id === wid);
-    if (!w) throw new Error(`WebShell 不存在：${wid}`);
+    if (!w) throw new Error(`WebShell not found: ${wid}`);
     Object.assign(w, patch, { updated_at: nowIso() });
     this._save(id, f);
     return w;
@@ -640,10 +641,10 @@ export class FactStore {
   addTunnel(id, input) {
     const f = this._load(id);
     if (!input.entry_kind) {
-      throw new Error('tunnel.entry_kind 必填：必须说清目标侧那一端（只在自己 VPS 上开代理填 self-only，不算突破）');
+      throw new Error('tunnel.entry_kind is required: state the target-side end (a proxy opened only on your own VPS is self-only and is not an initial access)');
     }
     if (input.entry_kind === 'self-only') {
-      throw new Error('entry_kind=self-only 不算隧道：那是自己服务器上的代理，不是跨目标边界的通道');
+      throw new Error('entry_kind=self-only is not a tunnel: that is a proxy on your own server, not a channel across the target boundary');
     }
     const t = {
       id: `t_${randomUUID().slice(0, 8)}`,
@@ -669,9 +670,9 @@ export class FactStore {
   updateTunnel(id, tid, patch) {
     const f = this._load(id);
     const t = f.tunnels.find((x) => x.id === tid);
-    if (!t) throw new Error(`隧道不存在：${tid}`);
+    if (!t) throw new Error(`Tunnel not found: ${tid}`);
     if (patch.entry_kind === 'self-only') {
-      throw new Error('entry_kind=self-only 不算隧道：那是自己服务器上的代理');
+      throw new Error('entry_kind=self-only is not a tunnel: that is a proxy on your own server');
     }
     Object.assign(t, patch, { updated_at: nowIso() });
     this._save(id, f);
@@ -700,10 +701,10 @@ export class FactStore {
     };
   }
 
-  // ── 证据 ──
+  // ── Evidence ──
   addHttpEvidence(id, input) {
     const f = this._load(id);
-    if (!input.raw) throw new Error('http_evidence.raw 必填（完整原始请求）');
+    if (!input.raw) throw new Error('http_evidence.raw is required (the complete raw request)');
     const raw = String(input.raw).replace(/\r?\n(?=[^\t ])/g, '\n');
     const e = {
       id: `e_${randomUUID().slice(0, 8)}`,
@@ -724,10 +725,10 @@ export class FactStore {
 
   addShot(id, input) {
     const f = this._load(id);
-    if (!input.path) throw new Error('shot.path 必填（本机图片路径）');
-    if (!fs.existsSync(input.path)) throw new Error(`图片不存在：${input.path}`);
+    if (!input.path) throw new Error('shot.path is required (local image path)');
+    if (!fs.existsSync(input.path)) throw new Error(`Image not found: ${input.path}`);
     if (!['screenshot', 'card'].includes(input.kind)) {
-      throw new Error('shot.kind 必须是 screenshot（现场截图）或 card（生成的证据卡）');
+      throw new Error('shot.kind must be screenshot (on-site capture) or card (generated evidence card)');
     }
     const ext = path.extname(input.path) || '.png';
     const name = `shot_${randomUUID().slice(0, 8)}${ext}`;
@@ -736,7 +737,7 @@ export class FactStore {
     const dest = path.join(destDir, name);
     fs.copyFileSync(input.path, dest);
     const st = fs.statSync(dest);
-    if (st.size === 0) { fs.unlinkSync(dest); throw new Error('图片是 0 字节，拒绝收进来'); }
+    if (st.size === 0) { fs.unlinkSync(dest); throw new Error('Image is 0 bytes, refusing to store it'); }
     const s = {
       id: `sh_${randomUUID().slice(0, 8)}`,
       file: name, bytes: st.size, kind: input.kind,
@@ -758,7 +759,7 @@ export class FactStore {
   deleteShot(id, shotId) {
     const f = this._load(id);
     const i = (f.shots || []).findIndex((s) => s.id === shotId || s.file === shotId);
-    if (i < 0) throw new Error(`截图不存在：${shotId}`);
+    if (i < 0) throw new Error(`Screenshot not found: ${shotId}`);
     const [s] = f.shots.splice(i, 1);
     try { fs.unlinkSync(path.join(this.engDir(id), 'files', 'shots', s.file)); } catch { /* ignore */ }
     this._save(id, f);
@@ -767,8 +768,8 @@ export class FactStore {
 
   addAttackFile(id, input) {
     const f = this._load(id);
-    if (!input.name) throw new Error('attack_file.name 必填');
-    if (!input.content) throw new Error('attack_file.content 必填');
+    if (!input.name) throw new Error('attack_file.name is required');
+    if (!input.content) throw new Error('attack_file.content is required');
     const target = String(input.target || 'misc').replace(/[\\/:*?"<>|]/g, '_');
     const dir = path.join(this.engDir(id), 'files', 'attack-files', target);
     fs.mkdirSync(dir, { recursive: true });
@@ -802,18 +803,18 @@ export class FactStore {
   readAttackFile(id, fileId) {
     const f = this._load(id);
     const a = (f.attack_files || []).find((x) => x.id === fileId || x.name === fileId);
-    if (!a) throw new Error(`攻击文件不存在：${fileId}`);
+    if (!a) throw new Error(`Attack file not found: ${fileId}`);
     return { ...a, content: fs.readFileSync(path.join(this.engDir(id), a.path), 'utf8') };
   }
 
-  // ── 攻击链（纯流程记录，不含分值）──
+  // ── Attack chain (process record only, no score values) ──
   addChainStep(id, input) {
     const f = this._load(id);
-    if (!input.stage_code) throw new Error('chain.stage_code 必填');
+    if (!input.stage_code) throw new Error('chain.stage_code is required');
     if (!STAGES.some((s) => s.code === input.stage_code)) {
-      throw new Error(`stage_code 只能是 ${STAGES.map((s) => s.code).join(' / ')}`);
+      throw new Error(`stage_code must be one of ${STAGES.map((s) => s.code).join(' / ')}`);
     }
-    if (!input.tool) throw new Error('chain.tool 必填（写实际命令原文，报告复现靠它）');
+    if (!input.tool) throw new Error('chain.tool is required (write the actual command text; report reproduction depends on it)');
     const step = {
       id: `k_${randomUUID().slice(0, 8)}`,
       seq: f.chain.length + 1,
@@ -875,7 +876,7 @@ export class FactStore {
     return { nodes, edges, owned_count: nodes.filter((n) => n.owned).length };
   }
 
-  // ── 报告（纯技术报告，无计分）──
+  // ── Report (pure technical report, no scoring) ──
   report(id) {
     const f = this._load(id);
     const e = f.engagement;
@@ -887,30 +888,30 @@ export class FactStore {
     }
 
     const L = [];
-    L.push(`# ${e.name} — 渗透测试报告`);
+    L.push(`# ${e.name} — Penetration Test Report`);
     L.push('');
-    L.push(`靶标：${e.name}`);
-    L.push(`范围：${(e.scope || []).join(', ') || '（未声明）'}`);
-    L.push(`生成：${nowIso()}`);
+    L.push(`Engagement: ${e.name}`);
+    L.push(`Scope: ${(e.scope || []).join(', ') || '(not declared)'}`);
+    L.push(`Generated: ${nowIso()}`);
     L.push('');
 
-    L.push('## 概览');
+    L.push('## Overview');
     L.push('');
-    L.push(`| 项 | 数量 |`);
+    L.push(`| Item | Count |`);
     L.push(`| --- | --- |`);
-    L.push(`| 资产 | ${f.assets.length}（内网 ${f.assets.filter((a) => a.scope === 'internal').length} / 外网 ${f.assets.filter((a) => a.scope === 'external').length}） |`);
-    L.push(`| 漏洞 | ${f.vulns.length}（已确认 ${f.vulns.filter((v) => v.status === 'confirmed' || v.status === 'exploited').length}） |`);
-    L.push(`| 凭据 | ${f.credentials.length} |`);
-    L.push(`| WebShell | ${f.webshells.length} |`);
-    L.push(`| 隧道 | ${f.tunnels.filter((t) => t.entry_kind && t.entry_kind !== 'self-only').length} |`);
-    L.push(`| 攻击步骤 | ${f.chain.length} |`);
+    L.push(`| Assets | ${f.assets.length} (internal ${f.assets.filter((a) => a.scope === 'internal').length} / external ${f.assets.filter((a) => a.scope === 'external').length}) |`);
+    L.push(`| Vulnerabilities | ${f.vulns.length} (confirmed ${f.vulns.filter((v) => v.status === 'confirmed' || v.status === 'exploited').length}) |`);
+    L.push(`| Credentials | ${f.credentials.length} |`);
+    L.push(`| WebShells | ${f.webshells.length} |`);
+    L.push(`| Tunnels | ${f.tunnels.filter((t) => t.entry_kind && t.entry_kind !== 'self-only').length} |`);
+    L.push(`| Attack steps | ${f.chain.length} |`);
     L.push('');
 
-    // 漏洞清单
+    // Finding list
     if (f.vulns.length) {
-      L.push('## 漏洞清单');
+      L.push('## Finding list');
       L.push('');
-      L.push('| 严重性 | 状态 | 标题 | 目标 | CVE |');
+      L.push('| Severity | Status | Title | Target | CVE |');
       L.push('| --- | --- | --- | --- | --- |');
       for (const v of f.vulns) {
         L.push(`| ${v.severity} | ${v.status} | ${String(v.title).replace(/\|/g, '\\|')} | ${v.target} | ${v.cve || '-'} |`);
@@ -918,23 +919,23 @@ export class FactStore {
       L.push('');
     }
 
-    // 漏洞详情 + 原始请求
+    // Finding details + raw requests
     const confirmed = f.vulns.filter((v) => v.status !== 'false-positive');
     if (confirmed.length) {
-      L.push('## 漏洞详情与复现');
+      L.push('## Finding details and reproduction');
       L.push('');
       for (const v of confirmed) {
         L.push(`### ${v.title}`);
         L.push('');
-        L.push(`- 目标：${v.target}`);
-        L.push(`- 严重性：${v.severity}　状态：${v.status}`);
-        if (v.cve) L.push(`- CVE：${v.cve}`);
-        if (v.gained) L.push(`- 可获取：${v.gained}`);
-        if (v.evidence) L.push(`- 证据：${v.evidence}`);
+        L.push(`- Target: ${v.target}`);
+        L.push(`- Severity: ${v.severity}  Status: ${v.status}`);
+        if (v.cve) L.push(`- CVE: ${v.cve}`);
+        if (v.gained) L.push(`- Obtainable: ${v.gained}`);
+        if (v.evidence) L.push(`- Evidence: ${v.evidence}`);
         const evs = f.http_evidence.filter((x) => String(x.target).includes(String(v.target).split(':')[0]));
         if (evs.length) {
           L.push('');
-          L.push('原始请求：');
+          L.push('Raw request:');
           L.push('```http');
           L.push(evs[0].raw.split('\n').slice(0, 15).join('\n'));
           L.push('```');
@@ -943,46 +944,46 @@ export class FactStore {
       }
     }
 
-    // 入口
+    // Entry points
     if (f.webshells.length || f.tunnels.length || f.credentials.length) {
-      L.push('## 已获入口');
+      L.push('## Obtained entry points');
       L.push('');
       for (const w of f.webshells) {
-        L.push(`- WebShell（${w.shell_type}）：\`${w.url}\`　密钥 \`${w.pass_key}\`${w.privilege ? '　权限 ' + w.privilege : ''}`);
+        L.push(`- WebShell (${w.shell_type}): \`${w.url}\`  key \`${w.pass_key}\`${w.privilege ? '  privilege ' + w.privilege : ''}`);
       }
       for (const t of f.tunnels) {
         const legit = t.entry_kind && t.entry_kind !== 'self-only';
-        L.push(`- 隧道（${t.kind}）：\`${t.listen}\`${legit ? `　entry_kind=${t.entry_kind}` : '　⚠ 非跨边界（self-only）'}`);
-        if (t.reach?.length) L.push(`  可达：${t.reach.join(', ')}`);
+        L.push(`- Tunnel (${t.kind}): \`${t.listen}\`${legit ? `  entry_kind=${t.entry_kind}` : '  ⚠ not cross-boundary (self-only)'}`);
+        if (t.reach?.length) L.push(`  reachable: ${t.reach.join(', ')}`);
       }
       for (const c of f.credentials) {
-        L.push(`- 凭据：${c.host}${c.port ? ':' + c.port : ''}　${c.username}${c.secret ? ' / ' + c.secret : ''}（来源：${c.source}）`);
+        L.push(`- Credential: ${c.host}${c.port ? ':' + c.port : ''}  ${c.username}${c.secret ? ' / ' + c.secret : ''} (source: ${c.source})`);
       }
       L.push('');
     }
 
-    // 攻击链
+    // Attack chain
     if (f.chain.length) {
-      L.push('## 攻击过程');
+      L.push('## Attack process');
       L.push('');
       for (const s of byStage.values()) {
         if (!s.steps.length) continue;
-        L.push(`### ${s.name}（${s.code}）`);
+        L.push(`### ${s.name} (${s.code})`);
         L.push('');
         for (const st of s.steps) {
           L.push(`${st.seq}. ${st.agent ? '[' + st.agent + '] ' : ''}\`${st.tool}\``);
-          if (st.detail) L.push(`   - 意图：${st.detail}`);
-          if (st.result) L.push(`   - 结果：${st.result}`);
+          if (st.detail) L.push(`   - Intent: ${st.detail}`);
+          if (st.result) L.push(`   - Result: ${st.result}`);
         }
         L.push('');
       }
     }
 
-    // 资产清单
+    // Asset inventory
     if (f.assets.length) {
-      L.push('## 资产清单');
+      L.push('## Asset inventory');
       L.push('');
-      L.push('| IP | 范围 | 状态 | 主机名 | 端口 | 测试状态 |');
+      L.push('| IP | Scope | State | Hostname | Ports | Test status |');
       L.push('| --- | --- | --- | --- | --- | --- |');
       for (const a of f.assets) {
         const ports = a.ports.map((p) => `${p.port}/${p.proto}${p.service ? ' ' + p.service : ''}`).join('<br>') || '-';
@@ -991,14 +992,14 @@ export class FactStore {
       L.push('');
     }
 
-    // 未处理项
+    // Open items
     const todo = f.assets.filter((a) => a.test_status === 'untested');
     const abandoned = f.assets.filter((a) => a.test_status === 'abandoned');
     if (todo.length || abandoned.length) {
-      L.push('## 未覆盖与遗留');
+      L.push('## Uncovered and outstanding');
       L.push('');
-      if (todo.length) L.push(`- 已收集但未测试的资产：${todo.length} 台`);
-      if (abandoned.length) L.push(`- 放弃的资产（被封/不可达）：${abandoned.length} 台 —— ${abandoned.slice(0, 5).map((a) => a.ip).join(', ')}`);
+      if (todo.length) L.push(`- Collected but untested assets: ${todo.length}`);
+      if (abandoned.length) L.push(`- Abandoned assets (blocked/unreachable): ${abandoned.length} — ${abandoned.slice(0, 5).map((a) => a.ip).join(', ')}`);
       L.push('');
     }
 
@@ -1011,7 +1012,7 @@ export class FactStore {
     const keyOf = (t) => {
       const s = String(t || '').trim();
       const m = s.match(/(\d+\.\d+\.\d+\.\d+)/);
-      return m ? m[1] : s || '(未标注目标)';
+      return m ? m[1] : s || '(target not specified)';
     };
     for (const v of f.vulns) {
       const k = keyOf(v.target);

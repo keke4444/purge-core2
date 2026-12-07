@@ -1,17 +1,17 @@
 /*
-示例: [镜像] mirrorNewWebsite 新域名发现
-关键词: mirrorNewWebsite, MITM 热加载, 新域名, 资产发现, 每域名一次, 仅观察
-适用场景: 每个新域名只触发一次, 用于自动收集资产清单 / 触发子域名枚举 / 端口扫描的入口
-参考: yak-project-public 031 (2025-10-17) MITM 热加载全流程解析 镜像类
+Example: [mirror] mirrorNewWebsite - new domain discovery
+Keywords: mirrorNewWebsite, MITM hot patch, new domain, asset discovery, once per domain, observe only
+Scenario: fires once per new domain; the entry point for collecting an asset inventory automatically / triggering subdomain enumeration / port scanning
+Reference: yak-project-public 031 (2025-10-17) full walkthrough of the MITM hot patch, mirror family
 
-签名: mirrorNewWebsite(isHttps, url, req, rsp, body)
-  - 引擎对 "schema + host" 去重, 每个新站点只回调一次
-  - 镜像类, 只观察不改写
+Signature: mirrorNewWebsite(isHttps, url, req, rsp, body)
+  - the engine deduplicates by "scheme + host", so each new site is called back once
+  - mirror family: observe only, never rewrite
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-// 收集发现的新站点, 实际可在此触发 subdomain/synscan 等后续动作
-// 关键词: 新站点收集, host 提取
+// collect the new sites discovered; in real use this is where subdomain/synscan follow-ups are triggered
+// keyword: new site collection, host extraction
 NEW_SITES = []
 
 extractHost = func(url) {
@@ -30,8 +30,8 @@ mirrorNewWebsite = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
-注: yakit 引擎负责按域名去重后才回调; 自测里我们对 "每个新域名只调一次" 这个契约直接建模
+========== self-test block (YAK_MAIN guard) ==========
+Note: the yakit engine deduplicates by domain before calling back; the self-test models the "once per new domain" contract directly
 */
 func runSelfTest() {
     log.info("start mirror new website self test")

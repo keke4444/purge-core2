@@ -1,41 +1,42 @@
 ---
 name: yak-skills-index
 description: >-
-  Yaklang/Yakit 12 技能索引（吸收自 yaklang/yak-skills，MIT）：yak 安全语言编程、Yakit
-  MITM/WebFuzzer 热加载、插件开发、数据库操作。需要写 .yak 脚本、做 MITM 动态改包、
-  开发 Yakit 插件时，先查本索引再读对应 SKILL.md。
+  Index of the 12 Yaklang/Yakit skills (absorbed from yaklang/yak-skills, MIT): yak security-language
+  programming, Yakit MITM/WebFuzzer hot patching, plugin development, database work. When you need to
+  write a .yak script, do dynamic MITM packet rewriting, or develop a Yakit plugin, consult this index
+  first and then read the matching SKILL.md.
 ---
 
-# yak-skills 索引：Yaklang 引擎与 Yakit 平台技能
+# yak-skills index: Yaklang engine and Yakit platform skills
 
-**来源**：[yaklang/yak-skills](https://github.com/yaklang/yak-skills)（MIT）。Yaklang 是专为网络安全设计的 Go 语言 DSL（[yaklang/yaklang](https://github.com/yaklang/yaklang)，⭐652），Yakit 是其 ALL-IN-ONE 图形平台（[yaklang/yakit](https://github.com/yaklang/yakit)，⭐7865）。
+**Source**: [yaklang/yak-skills](https://github.com/yaklang/yak-skills) (MIT). Yaklang is a Go-based DSL built for security work ([yaklang/yaklang](https://github.com/yaklang/yaklang), ⭐652); Yakit is its ALL-IN-ONE graphical platform ([yaklang/yakit](https://github.com/yaklang/yakit), ⭐7865).
 
-**加载方式**：`cat skills/yak-skills/<技能名>/SKILL.md`
+**How to load**: `cat skills/yak-skills/<skill-name>/SKILL.md`
 
-**引擎安装**：`yak` 二进制未装时从 https://github.com/yaklang/yaklang/releases 下载（Linux amd64）；Yakit 桌面版 https://github.com/yaklang/yakit/releases 。装好后本技能包的全部脚本可直接运行。
+**Engine install**: if the `yak` binary is missing, download it from https://github.com/yaklang/yaklang/releases (Linux amd64); the Yakit desktop build is at https://github.com/yaklang/yakit/releases. Once installed, every script in this skill pack runs as-is.
 
-## 技能清单（12 个）
+## Skill list (12)
 
-### Yaklang 编程
-- `yak` — 总入口与路由
-- `yaklang-syntax` — DSL 语法案例（变量/类型/并发/引擎函数）
-- `yaklang-database` — db 库持久化与查询（SQLite/MySQL）
-- `yaklang-toolchain` — 源码引擎（go run common/yak）与插件验证
+### Yaklang programming
+- `yak` — main entry point and routing
+- `yaklang-syntax` — DSL syntax examples (variables/types/concurrency/engine functions)
+- `yaklang-database` — db library persistence and queries (SQLite/MySQL)
+- `yaklang-toolchain` — source engine (go run common/yak) and plugin verification
 
-### Yakit 平台使用
-- `yakit-basic` — Yakit 安装与界面功能区导览
-- `yakit-ui-binding` — yak 脚本与 Yakit UI 交互（yakit.* gRPC 机制）
+### Using the Yakit platform
+- `yakit-basic` — Yakit install and a tour of the UI areas
+- `yakit-ui-binding` — yak scripts interacting with Yakit UI (the yakit.* gRPC mechanism)
 
-### 热加载（Hot Patch，MITM 动态改包核心能力）
-- `global-hotpatch` — 全局热加载：一处配置管 MITM + 全部模块
-- `mitm-hotpatch` — MITM 中间人代理内用代码动态改请求/响应
-- `webfuzzer-hotpatch` — Web Fuzzer 单 Tab 发包时挂代码
+### Hot patching (Hot Patch, the core of dynamic MITM rewriting)
+- `global-hotpatch` — global hot patch: one configuration covers MITM and every module
+- `mitm-hotpatch` — dynamically rewrite requests/responses from code inside the MITM proxy
+- `webfuzzer-hotpatch` — attach code when Web Fuzzer sends from a single tab
 
-### 插件开发
-- `yakit-native-plugin` — yak/mitm 类型原生插件与 cli 参数体系
-- `yakit-rightclick-plugin` — 右键 codec 插件（单 handler 函数）
-- `yakit-data-extract-plugin` — History 流量批量数据提取插件
+### Plugin development
+- `yakit-native-plugin` — yak/mitm native plugins and the cli argument system
+- `yakit-rightclick-plugin` — right-click codec plugin (single handler function)
+- `yakit-data-extract-plugin` — bulk data-extraction plugin over History traffic
 
-## 与本地平台的分工
-- 本地 `skills/redteam/`：Kali 工具链（nmap/nuclei/ffuf…）+ 隧道/马/凭据攻击流程。
-- 本包：需要**编程化攻防**（批量 fuzz 逻辑、动态改包、协议级脚本）时用 yak DSL；脚本产物可回填 `attack_file_add`（kind=script）沉淀复用。
+## Division of labour with the local platform
+- Local `skills/redteam/`: the Kali toolchain (nmap/nuclei/ffuf…) plus tunnel/webshell/credential attack workflows.
+- This pack: use the yak DSL when the work needs **programmatic offence** (bulk fuzz logic, dynamic packet rewriting, protocol-level scripts); script artifacts can be fed back through `attack_file_add` (kind=script) and reused.

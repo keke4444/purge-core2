@@ -1,10 +1,10 @@
 /*
-示例: [全局] 全站流量按状态码自动染色 + 打标签
-关键词: 全局热加载, GlobalHotPatch, hijackSaveHTTPFlow, 流量染色, AddTag, 状态码, 全站分类
-适用场景: 全站统一在入库时按响应状态码染色 (5xx 红 / 401-403 橙 / 3xx 黄), 便于在历史里快速定位异常流量
-参考: yak-project-public 030 (2025-10-24) Yakit 热加载实战技巧; 009 全局热加载
+Example: [global] colour all site traffic by status code + tag it
+Keywords: global hot patch, GlobalHotPatch, hijackSaveHTTPFlow, traffic colouring, AddTag, status code, site-wide classification
+Scenario: colour traffic uniformly at record time by response status code (5xx red / 401-403 orange / 3xx yellow), so abnormal traffic is easy to spot in History
+Reference: yak-project-public 030 (2025-10-24) Yakit hot-patch practical techniques; 009 global hot patch
 
-注意: hijackSaveHTTPFlow 是全局与模块共享 hook, 全局先执行
+Note: hijackSaveHTTPFlow is a hook shared by global and modules, and global runs first
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -35,7 +35,7 @@ hijackSaveHTTPFlow = func(flow, modify, drop) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func makeFlow(rsp, tags, colors) {
     flow = make(map[string]any)
@@ -65,7 +65,7 @@ func runSelfTest() {
     assert "auth-denied" in tags["v"], "403 should be tagged auth-denied"
     assert "Orange" in colors["v"], "403 should be colored orange"
 
-    // 200 -> 不染色
+    // 200 -> no colouring
     tags = {"v": []}; colors = {"v": []}
     hijackSaveHTTPFlow(makeFlow("HTTP/1.1 200 OK\r\n\r\nok", tags, colors), modify, drop)
     assert len(colors["v"]) == 0, "200 should not be colored"

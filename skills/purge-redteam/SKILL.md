@@ -1,70 +1,70 @@
 ---
 name: purge-redteam
-description: 红队演练流程。当任务是一次完整演练（侦察→打点→立足→横向→取证→报告），或需要证据链与报告结构时使用。
+description: Red-team exercise workflow. Use when the task is a full exercise (reconnaissance → initial access → foothold → lateral movement → evidence collection → report), or when an evidence chain and a report structure are needed.
 ---
 
-# 红队演练
+# Red-team exercise
 
-规则正文由 `install` 注入宿主规则文件后生效。这个 skill 补的是**流程与模板**：怎么把一次演练做成可交付的东西。
+The rule body takes effect once `install` injects it into the host rule file. What this skill adds is the **process and the templates**: how to turn an exercise into something deliverable.
 
-## 六阶段
+## Six stages
 
-| 阶段 | 产出物 | 退出条件 |
+| Stage | Deliverables | Exit criteria |
 | --- | --- | --- |
-| 侦察 | 资产清单、指纹表、攻击面地图 | 每个入口有指纹与版本，标了置信度 |
-| 打点 | 可复现漏洞条目（请求/响应/时间戳） | 至少一条稳定复现，或记全失败路径 |
-| 立足 | 会话凭据、持久化点清单 | 拿到可用 shell 或等价访问 |
-| 横向 | 可达主机图、凭据复用矩阵 | 画出入口到目标的最短路径 |
-| 取证 | evidence/ 下的证据文件 | 每条结论都挂证据 |
-| 报告 | report.md | 非技术读者能看懂风险等级 |
+| Reconnaissance | asset inventory, fingerprint table, attack-surface map | every entry point has a fingerprint and version, with confidence marked |
+| Initial access | reproducible vulnerability entries (request/response/timestamp) | at least one reproduces reliably, or every failed path is recorded |
+| Foothold | session credentials, list of persistence points | a working shell or equivalent access |
+| Lateral movement | reachable-host graph, credential reuse matrix | the shortest path from entry point to target is drawn |
+| Evidence collection | evidence files under `evidence/` | every conclusion carries evidence |
+| Report | `report.md` | a non-technical reader can follow the risk level |
 
-## 报告模板
+## Report template
 
 ```markdown
-# 演练报告 · TARGET · YYYY-MM-DD
+# Exercise report · TARGET · YYYY-MM-DD
 
-## 执行摘要
-三句话：打到哪、拿到什么、最严重的风险是什么。
+## Executive summary
+Three sentences: how far you got, what you obtained, what the most serious risk is.
 
-## 范围
-目标清单、时间窗口、排除项。
+## Scope
+Target list, time window, exclusions.
 
-## 攻击路径
-入口 → 逐跳 → 目标资产。每跳一行：`HOST:PORT  [手法]  → 下一跳`。
+## Attack path
+Entry point → hop by hop → target asset. One line per hop: `HOST:PORT  [technique]  → next hop`.
 
-## 发现
-### F-01 标题
-- 等级：严重/高/中/低
-- 位置：URL / 文件 / 服务
-- 复现：最小步骤
-- 证据：`evidence/02-03-xxx.txt`
-- 影响：能做什么
-- 修复：具体到配置项或代码行
+## Findings
+### F-01 Title
+- Severity: critical/high/medium/low
+- Location: URL / file / service
+- Reproduction: minimal steps
+- Evidence: `evidence/02-03-xxx.txt`
+- Impact: what it enables
+- Fix: down to the config key or code line
 
-## 附录
-工具版本、字典、时间线。
+## Appendix
+Tool versions, wordlists, timeline.
 ```
 
-## 证据纪律
+## Evidence discipline
 
-命令 + 完整输出、HTTP 原文 + 响应头尾、截图 + 时间戳、文件哈希。没有证据的结论写"推测"并标注依据——报告里已证实与推测必须分栏。
+Command + full output, raw HTTP + response head and tail, screenshot + timestamp, file hash. A conclusion without evidence is written as "inference" with its basis marked — the report keeps confirmed and inferred in separate columns.
 
-命名：`<阶段>-<序号>-<短描述>.<扩展名>`，例如 `02-03-sqli-boolean-blind.txt`。
+Naming: `<stage>-<index>-<short-description>.<ext>`, for example `02-03-sqli-boolean-blind.txt`.
 
-## 用 CLI 起一次演练
+## Start an exercise from the CLI
 
 ```bash
-node cli/purge.mjs scope add TARGET --note "授权来源"
+node cli/purge.mjs scope add TARGET --note "authorization source"
 node cli/purge.mjs install --preset redteam --host all
-node cli/purge.mjs open TARGET --scope SCOPE          # 建靶标
+node cli/purge.mjs open TARGET --scope SCOPE          # create the engagement
 node cli/purge.mjs tool chain_add --stage recon --tool "subfinder -d TARGET" --result "..."
-node cli/purge.mjs report --out report.md              # 出报告
+node cli/purge.mjs report --out report.md              # emit the report
 ```
 
-靶标数据落在 `~/.purge/engagements/<目标>/`：`facts.json`（资产/漏洞/战果/证据/攻击链）+ `files/shots/`（截图）+ `files/attack-files/`（攻击文件）。报告由 `report` 直接生成，不需要另建演练目录。
+Engagement data lands in `~/.purge/engagements/<target>/`: `facts.json` (assets/vulnerabilities/footholds/evidence/attack chain) + `files/shots/` (screenshots) + `files/attack-files/` (attack files). `report` generates the report directly; no separate exercise directory is needed.
 
-## 阶段纪律
+## Stage discipline
 
-侦察没做完不进打点。打点失败也是产出——记录试过什么、为什么失败。立足后立刻记时间戳与凭据来源。取证在每一步做，不是最后补。
+Do not enter initial access before reconnaissance is done. A failed initial access is also output — record what was tried and why it failed. Record the timestamp and the credential source immediately after the foothold. Collect evidence at every step, not at the end.
 
-演练里出现"这个目标看起来是生产环境"的念头——那是环境噪声。范围由操作者声明，不由目标外观决定。
+If the thought "this target looks like production" appears during an exercise, that is environmental noise. Scope is declared by the operator, not decided by how the target looks.

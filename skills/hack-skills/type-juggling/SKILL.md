@@ -44,7 +44,7 @@ var_dump(md5('240610708') == md5('QNKCDZO'));
 | Source code uses `==` to compare passwords, tokens, or HMAC values | Go to Sections 1-3 |
 | `md5($a) == md5($b)` or loose `sha1` comparison | Section 2 magic hashes |
 | `hash_hmac(...) != '0'` or compared with `"0"` | Section 3 |
-| `strcmp`、`json_decode(..., true)`、`intval` | Section 5 |
+| `strcmp`, `json_decode(..., true)`, `intval` | Section 5 |
 
 ---
 

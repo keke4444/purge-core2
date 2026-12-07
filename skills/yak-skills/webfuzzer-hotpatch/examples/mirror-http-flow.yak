@@ -1,11 +1,11 @@
 /*
-示例: [流处理] mirrorHTTPFlow 提取参数链 (关联测试)
-关键词: mirrorHTTPFlow, Web Fuzzer 热加载, 参数提取, token, csrf, 多步关联, params fuzztag
-适用场景: 多步请求中, 从前一个响应里提取 token / csrf / session 注入到下一个请求
-参考: yak-project-public 167 (2023-11-17) Web Fuzzer 进阶; 043 热加载函数
+Example: [flow processing] mirrorHTTPFlow - parameter extraction chain (correlated testing)
+Keywords: mirrorHTTPFlow, Web Fuzzer hot patch, parameter extraction, token, csrf, multi-step correlation, params fuzztag
+Scenario: in a multi-step request flow, extract token / csrf / session from the previous response and inject them into the next request
+Reference: yak-project-public 167 (2023-11-17) Web Fuzzer advanced; 043 hot-patch functions
 
-注意: Web Fuzzer 的 mirrorHTTPFlow 签名是 (req, rsp, params), 返回的 map 会作为 {{params(name)}} 的输入
-      这与 MITM 的 mirrorHTTPFlow(isHttps, url, req, rsp, body) 不同, 不要混淆
+Note: the Web Fuzzer's mirrorHTTPFlow signature is (req, rsp, params), and the returned map becomes the input for {{params(name)}}
+      This differs from MITM's mirrorHTTPFlow(isHttps, url, req, rsp, body); do not confuse them
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -39,7 +39,7 @@ mirrorHTTPFlow = func(req, rsp, params) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start mirror flow extract params self test")
@@ -54,7 +54,7 @@ func runSelfTest() {
     assert result["access_token"] == "tok_xyz", "should extract access_token from body"
     assert result["session_id"] == "sess_1", "should extract session_id from body"
 
-    // nil params 与非 json 响应都应正常
+    // nil params and a non-json response should both work
     htmlRsp := []byte("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>not json</html>")
     result2 = mirrorHTTPFlow(mockReq, htmlRsp, nil)
     assert result2["current_status_code"] == "200", "non-json should still extract status"

@@ -1,64 +1,64 @@
 ---
 name: yak
 description: >-
-  yak-skills 总入口与路由。当用户要做 Yaklang 编程、Yak 热加载（MITM / Web Fuzzer / 全局）、Yakit 二次开发或 MCP 测试时，先从这里判断该进入哪个专题 skill。本页讲清三层热加载体系、YAK_MAIN 调试约定、go run 测试方法，并把请求路由到 yakit-basic / yakit-ui-binding / mitm-hotpatch / webfuzzer-hotpatch / global-hotpatch / yaklang-syntax / yaklang-database / yakit-native-plugin / yakit-rightclick-plugin / yaklang-toolchain / yakit-data-extract-plugin。
+  Entry point and router for yak-skills. When the user wants Yaklang programming, Yak hot patching (MITM / Web Fuzzer / global), Yakit secondary development or MCP testing, start here to decide which topic skill to enter. This page sets out the three-layer hot-patch system, the YAK_MAIN debugging convention and the go run test method, and routes requests to yakit-basic / yakit-ui-binding / mitm-hotpatch / webfuzzer-hotpatch / global-hotpatch / yaklang-syntax / yaklang-database / yakit-native-plugin / yakit-rightclick-plugin / yaklang-toolchain / yakit-data-extract-plugin.
 ---
 
-# SKILL: yak-skills 总入口
+# SKILL: yak-skills entry point
 
-> AI LOAD INSTRUCTION: 这是 yak-skills 知识库的总路由。Yaklang 是为安全研究与渗透测试设计的 DSL（文件后缀 `.yak`），其最核心、最容易出错的机制是"热加载（Hot Patch）"。遇到 Yaklang / Yak 热加载 / Yakit 相关任务，先读本页选定专题，再按需下钻到对应 skill。所有示例都可用 `go run common/yak/cmd/yak.go <file>` 或 `yak <file>` 实测。
+> AI LOAD INSTRUCTION: this is the top-level router for the yak-skills knowledge base. Yaklang is a DSL built for security research and penetration testing (file extension `.yak`), and its most central, most error-prone mechanism is "hot patching (Hot Patch)". For any Yaklang / Yak hot patch / Yakit task, read this page first to pick the topic, then drill into the matching skill as needed. Every example can be tested for real with `go run common/yak/cmd/yak.go <file>` or `yak <file>`.
 
-## 1. 路由表：什么任务进哪个 skill
+## 1. Routing table: which task goes to which skill
 
-| 任务信号 | 进入 skill |
+| Task signal | Enter skill |
 |---|---|
-| Yakit 是什么、怎么安装、界面各功能区干什么、引擎怎么连、新手怎么上手 | [yakit-basic](../yakit-basic/SKILL.md) |
-| yak 脚本怎么让 Yakit 显示表格/图表/进度条/卡片/网站树：yakit.* 库函数与 UI 交互机制 | [yakit-ui-binding](../yakit-ui-binding/SKILL.md) |
-| MITM 代理里劫持/修改请求响应、镜像分析流量、入库打标签染色、危险操作 mock | [mitm-hotpatch](../mitm-hotpatch/SKILL.md) |
-| Web Fuzzer 单 Tab 发包加解密、签名注入、智能重试、业务失败判定、fuzztag、关联提参 | [webfuzzer-hotpatch](../webfuzzer-hotpatch/SKILL.md) |
-| 一处配置让 MITM 与所有 Fuzzer 共享：全站透明加解密、统一签名、动态 challenge、全站染色护栏 | [global-hotpatch](../global-hotpatch/SKILL.md) |
-| 写/读懂 Yaklang 语法：变量、控制流、函数、闭包、f-string、错误处理 `~` | [yaklang-syntax](../yaklang-syntax/SKILL.md) |
-| 数据持久化与查询：SQLite、键值存储、Payload 字典、项目配置 | [yaklang-database](../yaklang-database/SKILL.md) |
-| 写 Yakit 原生插件（yak/mitm 类型）、cli 参数表单、mitm 被动扫描、mitm+cli 交互式加载外部参数 | [yakit-native-plugin](../yakit-native-plugin/SKILL.md) |
-| 写 Yakit 右键 codec 插件（只需 handle）、History 右键由 flow id 反查提取(进度条)、codec+cli 选提取项、Web Fuzzer 右键编解码/选区变换 | [yakit-rightclick-plugin](../yakit-rightclick-plugin/SKILL.md) |
-| 怎么验证写的插件：go run 引擎、hotpatch-* / codec-plugin 验证命令、用仓库调试 MITM | [yaklang-toolchain](../yaklang-toolchain/SKILL.md) |
-| 从 History 提取域名/URI/Cookie 做路径扫描与 Fuzz | [yakit-data-extract-plugin](../yakit-data-extract-plugin/SKILL.md) |
+| What Yakit is, how to install it, what each UI area does, how the engine connects, how a beginner gets started | [yakit-basic](../yakit-basic/SKILL.md) |
+| How a yak script makes Yakit show tables/charts/progress bars/cards/site trees: the yakit.* library functions and the UI interaction mechanism | [yakit-ui-binding](../yakit-ui-binding/SKILL.md) |
+| Hijacking or modifying requests/responses in the MITM proxy, mirroring traffic for analysis, recording with tags and colours, mocking dangerous operations | [mitm-hotpatch](../mitm-hotpatch/SKILL.md) |
+| Web Fuzzer single-tab encryption/decryption, signature injection, smart retry, business-failure verdicts, fuzztag, correlating extracted parameters | [webfuzzer-hotpatch](../webfuzzer-hotpatch/SKILL.md) |
+| One configuration shared by MITM and every Fuzzer: site-wide transparent encryption, unified signing, dynamic challenges, site-wide colouring guardrails | [global-hotpatch](../global-hotpatch/SKILL.md) |
+| Writing or reading Yaklang syntax: variables, control flow, functions, closures, f-string, error handling with `~` | [yaklang-syntax](../yaklang-syntax/SKILL.md) |
+| Data persistence and queries: SQLite, key-value storage, payload dictionaries, project configuration | [yaklang-database](../yaklang-database/SKILL.md) |
+| Writing Yakit native plugins (yak/mitm types), cli argument forms, mitm passive scanning, mitm+cli interactive loading of external arguments | [yakit-native-plugin](../yakit-native-plugin/SKILL.md) |
+| Writing Yakit right-click codec plugins (only a handle function), History right-click lookup by flow id to extract (progress bar), codec+cli selecting what to extract, Web Fuzzer right-click encode/decode and selection transforms | [yakit-rightclick-plugin](../yakit-rightclick-plugin/SKILL.md) |
+| How to verify a plugin you wrote: go run engine, hotpatch-* / codec-plugin verification commands, debugging MITM with the repository | [yaklang-toolchain](../yaklang-toolchain/SKILL.md) |
+| Extracting domains/URIs/cookies from History for path scanning and fuzzing | [yakit-data-extract-plugin](../yakit-data-extract-plugin/SKILL.md) |
 
-## 2. 三层热加载体系（核心心智模型）
+## 2. The three-layer hot-patch system (core mental model)
 
-热加载允许在 **不中断服务** 的情况下，用 Yaklang 代码动态接管 HTTP 流量的处理阶段。它分三层，执行顺序自上而下：
+Hot patching lets Yaklang code take over stages of HTTP traffic processing dynamically, **without interrupting the service**. It has three layers, executed top to bottom:
 
 ```mermaid
 flowchart TB
-    Global["全局热加载 (Global Hot Patch)\nMITM 与所有 Fuzzer 共享, 同时只启用 1 个"] --> Module
-    subgraph Module [模块热加载]
-        MITM["MITM 热加载\n代理侧: 劫持/镜像/入库/mock"]
-        Fuzzer["Web Fuzzer 热加载\n单 Tab: 加解密/签名/重试/fuzztag"]
+    Global["Global hot patch\nshared by MITM and every Fuzzer, only 1 enabled at a time"] --> Module
+    subgraph Module [module hot patch]
+        MITM["MITM hot patch\nproxy side: hijack/mirror/record/mock"]
+        Fuzzer["Web Fuzzer hot patch\nsingle tab: encrypt/decrypt/sign/retry/fuzztag"]
     end
-    Module --> Done["出站 / 回显 / 入库"]
+    Module --> Done["outbound / output / record"]
 ```
 
-| 层 | 作用范围 | 典型 Hook | skill |
+| Layer | Scope | Typical hooks | skill |
 |---|---|---|---|
-| 全局 | 全系统所有 MITM/Fuzzer 流量，先执行 | `beforeRequest` `afterRequest` `hijackSaveHTTPFlow` | global-hotpatch |
-| 模块 - MITM | 当前 MITM 任务 | `hijackHTTPRequest` `hijackHTTPResponseEx` `mirror*` `hijackSaveHTTPFlow` `mockHTTPRequest` | mitm-hotpatch |
-| 模块 - Fuzzer | 当前 Fuzzer Tab | `beforeRequest` `afterRequest` `retryHandler` `customFailureChecker` `mirrorHTTPFlow` | webfuzzer-hotpatch |
+| Global | all MITM/Fuzzer traffic system-wide; runs first | `beforeRequest` `afterRequest` `hijackSaveHTTPFlow` | global-hotpatch |
+| Module - MITM | the current MITM task | `hijackHTTPRequest` `hijackHTTPResponseEx` `mirror*` `hijackSaveHTTPFlow` `mockHTTPRequest` | mitm-hotpatch |
+| Module - Fuzzer | the current Fuzzer tab | `beforeRequest` `afterRequest` `retryHandler` `customFailureChecker` `mirrorHTTPFlow` | webfuzzer-hotpatch |
 
-> 关键区别：MITM 劫持类用 `forward(pkt)/drop()` 提交；Fuzzer 的 `beforeRequest/afterRequest` 用 **返回值** 提交。Fuzzer 的 `mirrorHTTPFlow(req, rsp, params)` 与 MITM 的 `mirrorHTTPFlow(isHttps, url, req, rsp, body)` 签名不同。
+> Key difference: MITM hijack hooks commit with `forward(pkt)/drop()`; the Fuzzer's `beforeRequest/afterRequest` commit with their **return value**. The Fuzzer's `mirrorHTTPFlow(req, rsp, params)` and MITM's `mirrorHTTPFlow(isHttps, url, req, rsp, body)` have different signatures.
 
-## 3. 统一写法：hook 函数 + YAK_MAIN 自测
+## 3. Uniform shape: hook functions + YAK_MAIN self-test
 
-所有热加载脚本都遵循同一个结构——把 hook 注册为函数变量，再用 `if YAK_MAIN { runSelfTest() }` 守卫本地自测：
+Every hot-patch script follows the same structure — register the hooks as function variables, then guard local self-testing with `if YAK_MAIN { runSelfTest() }`:
 
 ```yak
-// 1) 注册 hook (yakit 加载时只做这件事)
+// 1) register the hooks (the only thing yakit does when loading)
 hijackHTTPRequest = func(isHttps, url, req, forward, drop) {
     forward(req)
 }
 
-// 2) 本地自测 (命令行运行时才跑)
+// 2) local self-test (only runs from the command line)
 func runSelfTest() {
-    // 用 mock 数据 + 自定义 callback + assert 验证 hook 行为
+    // verify hook behaviour with mock data + custom callbacks + asserts
 }
 
 if YAK_MAIN {
@@ -66,38 +66,38 @@ if YAK_MAIN {
 }
 ```
 
-> 重要：yak **不会自动调用 `func main()`**。脚本执行时只有顶层语句会从上到下运行，`func main(){}` 只是普通函数，必须被显式调用。所以入口约定是顶层写 `if YAK_MAIN { main() }`（或 `if YAK_MAIN { runSelfTest() }`），而不是直接 `main()`。直接 `main()` 会导致脚本被当作模块/插件加载时也执行自测逻辑。
+> Important: yak **does not call `func main()` automatically**. During script execution only top-level statements run, top to bottom; `func main(){}` is just an ordinary function and must be called explicitly. So the entry convention is a top-level `if YAK_MAIN { main() }` (or `if YAK_MAIN { runSelfTest() }`), never a bare `main()`. A bare `main()` would also run the self-test when the script is loaded as a module/plugin.
 
-`YAK_MAIN` 是 yaklang 引擎注入的全局布尔变量：
+`YAK_MAIN` is a global boolean injected by the yaklang engine:
 
-- `yak xxx.yak` / `go run common/yak/cmd/yak.go xxx.yak` 命令行运行：引擎走 `ExecuteMain`，注入 `YAK_MAIN = true` → 跑 `runSelfTest()`。
-- yakit MITM / Fuzzer / 全局热加载窗口加载：`YAK_MAIN = false` → 只注册 hook，自测块不执行。
+- `yak xxx.yak` / `go run common/yak/cmd/yak.go xxx.yak` from the command line: the engine takes the `ExecuteMain` path, injects `YAK_MAIN = true` → `runSelfTest()` runs.
+- loaded in a yakit MITM / Fuzzer / global hot-patch window: `YAK_MAIN = false` → only the hooks are registered, the self-test block does not run.
 
-因此：**把含自测块的完整脚本粘贴回 yakit 是绝对安全的**——yakit 不会跑你的 mock 数据。这就是"先在命令行一键自测，再粘回 yakit 使用"的安全调试闭环。
+Therefore: **pasting a complete script including its self-test block back into yakit is entirely safe** — yakit will not run your mock data. That is the safe debugging loop: one-key self-test on the command line, then paste back into yakit.
 
-## 4. 测试约定
+## 4. Testing conventions
 
 ```bash
-# 推荐: 用 yaklang 源码引擎跑 (拿到最新能力)
+# recommended: run with the yaklang source engine (you get the newest capabilities)
 cd /Users/v1ll4n/Projects/yaklang
 go run common/yak/cmd/yak.go <path-to>.yak
 
-# 或用已安装的引擎
+# or use the installed engine
 yak <path-to>.yak
 ```
 
-合格标准：脚本 10 秒内完成、所有 `assert` 通过、`log` 输出全英文、末尾出现 `... self test passed`。
+Pass criteria: the script finishes within 10 seconds, every `assert` passes, `log` output is entirely in English, and `... self test passed` appears at the end.
 
-## 5. 工程化原则（贡献本库时遵循）
+## 5. Engineering principles (follow these when contributing to this library)
 
-- 注释可用中文，但 `log` 输出、字符串内容、payload 全部用英文。
-- 错误处理优先用 `~` 波浪号；关键结果用 `assert` 验证。
-- 在关键代码位置加 `// 关键词: ...` 注释，便于 grep 与 AI 检索。
-- 不使用 emoji，只用 ASCII、中文与必要标点。
-- 以认真查阅为荣，以暗猜接口为耻；不确定就 `desc(obj)` 或直接 `go run` 试。
-- 并发安全：热加载 hook 会被 **并发** 调用。顶层全局只放 **只读常量**（密钥/IV/规则），**绝不在 hook 内写共享可变全局**（裸 `append` 全局 slice、改全局 map 会 data race 崩溃）；需聚合用 `sync.Map`/`sync.NewMutex()` 或 `db.*`/`risk.*`。
-- 前端加密各种 HACK / 让用户看到明文：见 [webfuzzer-hotpatch](../webfuzzer-hotpatch/SKILL.md) 第 5 节组合配方（`examples/combo-*.yak`）。
+- Comments in English, and `log` output, string contents and payloads all in English too.
+- Prefer `~` (tilde) for error handling; verify key results with `assert`.
+- Put a `// keyword: ...` comment at key code sites so grep and AI retrieval can find them.
+- No emoji; ASCII, Chinese and necessary punctuation only.
+- Take pride in checking the docs, be ashamed of guessing at an API; when unsure use `desc(obj)` or just `go run` it.
+- Concurrency safety: hot-patch hooks are called **concurrently**. Put only **read-only constants** at top level (key/IV/rules), and **never write shared mutable globals inside a hook** (a bare `append` to a global slice or a write to a global map crashes with a data race); aggregate with `sync.Map`/`sync.NewMutex()` or `db.*`/`risk.*`.
+- For front-end encryption hacks and showing the user plaintext: see section 5 of [webfuzzer-hotpatch](../webfuzzer-hotpatch/SKILL.md) for the combination recipes (`examples/combo-*.yak`).
 
-## 参考来源
+## Reference sources
 
-本库内容蒸馏自 Yak Project 公众号文章（`yak-project-public`）与 yaklang.github.io 官方文档，所有 Hook 签名以 yaklang 源码 (`common/yak/hook_mixed_plugin_caller.go`、`common/yak/script_engine_for_fuzz.go`) 为准。
+This library was distilled from Yak Project WeChat articles (`yak-project-public`) and the official yaklang.github.io docs. All hook signatures follow the yaklang source (`common/yak/hook_mixed_plugin_caller.go`, `common/yak/script_engine_for_fuzz.go`).

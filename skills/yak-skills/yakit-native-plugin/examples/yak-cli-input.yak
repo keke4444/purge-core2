@@ -1,31 +1,32 @@
 /*
-示例: Yakit 原生 yak 插件 - 用 cli 作为用户输入
-关键词: 原生插件, yak 插件, cli.String, cli.Urls, cli.Ports, cli.Int, cli.Bool, cli.check
-适用场景: 写一个有"参数表单"的 yak 原生插件。Yakit 会扫描脚本里的 cli.* 调用，
-          自动在插件执行页渲染出对应的输入框/下拉/开关；运行时把用户填的值注入回来。
-验证: yak yak-cli-input.yak --target "yaklang.com,example.com:8443" --ports 80,443 --concurrent 20 --probe
+Example: Yakit native yak plugin - use cli for user input
+Keywords: native plugin, yak plugin, cli.String, cli.Urls, cli.Ports, cli.Int, cli.Bool, cli.check
+Scenario: write a yak native plugin with an "argument form". Yakit scans the script for cli.* calls and
+          renders the matching inputs/dropdowns/switches on the plugin execution page automatically; at run
+          time it injects the values the user filled in.
+Verify: yak yak-cli-input.yak --target "yaklang.com,example.com:8443" --ports 80,443 --concurrent 20 --probe
 
-cli 参数 -> Yakit 表单控件 的对应关系(常用):
-  cli.String  -> 单行文本     cli.Text -> 多行文本     cli.Int -> 数字
-  cli.Bool    -> 开关         cli.Urls -> URL 列表     cli.Ports -> 端口
-  cli.StringSlice + setSelectOption -> 下拉框          cli.File/cli.FileOrContent -> 文件
-  选项: setRequired / setDefault / setVerboseName(中文名) / setHelp / setCliGroup(分组)
+cli argument -> Yakit form control mapping (common ones):
+  cli.String  -> single-line text    cli.Text -> multi-line text   cli.Int -> number
+  cli.Bool    -> switch              cli.Urls -> URL list          cli.Ports -> ports
+  cli.StringSlice + setSelectOption -> dropdown                    cli.File/cli.FileOrContent -> file
+  options: setRequired / setDefault / setVerboseName(label) / setHelp / setCliGroup(group)
 
-互链:
-  - cli 参数与原生插件契约见 skills/yakit-native-plugin/SKILL.md
-  - 在 mitm 插件里复用 cli 见同目录 mitm-cli-interactive.yak
+Cross links:
+  - cli arguments and the native plugin contract: skills/yakit-native-plugin/SKILL.md
+  - reusing cli inside a mitm plugin: mitm-cli-interactive.yak in this directory
 */
 
-// 纯函数: 把 host 列表与 port 列表组合为去重后的 host:port 候选集
-// 把这块核心逻辑抽成纯函数, 才能脱离命令行 / 网络做可重复自测
-// 关键词: 目标规整, 去重, host:port
+// pure function: combine a host list and a port list into a deduplicated host:port candidate set
+// Extracting this core logic into a pure function is what makes repeatable self-testing possible without a command line or network
+// keyword: target normalization, dedup, host:port
 buildCandidates = func(hosts, ports) {
     seen = {}
     out = []
     for host in hosts {
         h = str.TrimSpace(host)
         if h == "" { continue }
-        // 去掉 scheme, 只留 host[:port]
+        // drop the scheme, keep only host[:port]
         h = str.TrimPrefix(str.TrimPrefix(h, "https://"), "http://")
         h = str.SplitN(h, "/", 2)[0]
         for port in ports {
@@ -38,31 +39,31 @@ buildCandidates = func(hosts, ports) {
     return out
 }
 
-// 生产入口: 读取 cli 参数 -> 组装候选 -> (示例里只打印, 真实插件可在此发包/扫描)
-// 关键词: cli.check, 参数注入, 原生插件主流程
+// production entry: read the cli arguments -> assemble candidates -> (this example only prints; a real plugin would send/scan here)
+// keyword: cli.check, argument injection, native plugin main flow
 func runPlugin() {
-    // 关键词: cli.Urls, URL 列表参数
+    // keyword: cli.Urls, URL list argument
     targets = cli.Urls("target",
-        cli.setVerboseName("扫描目标"),
+        cli.setVerboseName("scan targets"),
         cli.setHelp("target urls or host:port list, comma separated"),
         cli.setRequired(true),
     )
-    // 关键词: cli.Ports, 端口参数
+    // keyword: cli.Ports, port argument
     ports = cli.Ports("ports",
-        cli.setVerboseName("端口列表"),
+        cli.setVerboseName("port list"),
         cli.setDefault("80,443"),
     )
-    // 关键词: cli.Int, 数字参数
+    // keyword: cli.Int, numeric argument
     concurrent = cli.Int("concurrent",
-        cli.setVerboseName("并发数"),
+        cli.setVerboseName("concurrency"),
         cli.setDefault(10),
     )
-    // 关键词: cli.Bool, 开关参数
-    probe = cli.Bool("probe", cli.setVerboseName("启用存活探测"))
-    // 关键词: cli.check, 必填校验(缺失则打印帮助并退出)
+    // keyword: cli.Bool, switch argument
+    probe = cli.Bool("probe", cli.setVerboseName("enable liveness probing"))
+    // keyword: cli.check, required validation (prints help and exits when missing)
     cli.check()
 
-    // cli.Urls 会把目标补全为 http(s)://host, 这里仍用纯函数从中提取 host:port
+    // cli.Urls expands targets into http(s)://host; still extract host:port from them with the pure function
     candidates = buildCandidates(targets, ports)
     log.info(sprintf("built %d host:port candidates, concurrent=%d probe=%v",
         len(candidates), concurrent, probe))
@@ -72,8 +73,8 @@ func runPlugin() {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
-只验证 buildCandidates 纯逻辑, 不依赖命令行参数与网络
+========== self-test block (YAK_MAIN guard) ==========
+Only verifies the pure buildCandidates logic; does not depend on command-line arguments or the network
 */
 func runSelfTest() {
     log.info("start yak-cli-input self test")
@@ -83,8 +84,8 @@ func runSelfTest() {
     got = buildCandidates(hosts, ports)
     log.info(sprintf("candidates: %v", got))
 
-    // shop.example.com 出现两次(带 scheme / 不带), 应去重; api.example.com 带 path 应被剥离
-    // 期望: shop.example.com:80/443, api.example.com:80/443 共 4 条
+    // shop.example.com appears twice (with and without a scheme) and must dedup; api.example.com with a path must have it stripped
+    // expected: shop.example.com:80/443, api.example.com:80/443 — 4 entries in total
     assert len(got) == 4, f"should dedup to 4 candidates, got ${len(got)}"
     assert "shop.example.com:443" in got, "shop 443 should exist"
     assert "api.example.com:80" in got, "api 80 should exist"
@@ -92,11 +93,11 @@ func runSelfTest() {
     log.info("yak-cli-input self test passed")
 }
 
-// yak 不会自动执行 func main(); Yakit 加载该插件并点击执行时, 引擎以 YAK_MAIN=true 运行顶层,
-// 故真实插件入口应直接调用 runPlugin()。本示例为了可自测做了分流:
-// 注意 cli.Args() 永远含脚本文件名(长度>=1), 带参运行时长度才会 >1
-//   - 无参 (yak yak-cli-input.yak)          -> runSelfTest() 验证纯逻辑
-//   - 带参 (yak yak-cli-input.yak --target ...) -> runPlugin() 体验真实参数注入
+// yak never calls func main() automatically; when Yakit loads this plugin and the user clicks run, the engine runs the
+// top level with YAK_MAIN=true, so a real plugin entry should just call runPlugin(). This example branches so it can self-test:
+// note cli.Args() always contains the script filename (length>=1); only a run with arguments makes the length >1
+//   - no arguments (yak yak-cli-input.yak)            -> runSelfTest() verifies the pure logic
+//   - arguments    (yak yak-cli-input.yak --target ...) -> runPlugin() experiences real argument injection
 if YAK_MAIN {
     if len(cli.Args()) > 1 {
         runPlugin()

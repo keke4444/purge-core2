@@ -1,10 +1,10 @@
 /*
-示例: [全局] mirrorNewWebsite 全站资产清单
-关键词: 全局热加载, GlobalHotPatch, mirrorNewWebsite, 资产发现, 每域名一次, 仅观察
-适用场景: 全局收集所有经过 MITM/Fuzzer 的新域名, 形成统一资产清单 (每个新站点只回调一次)
-参考: yak-project-public 009 全局热加载
+Example: [global] mirrorNewWebsite - site-wide asset inventory
+Keywords: global hot patch, GlobalHotPatch, mirrorNewWebsite, asset discovery, once per domain, observe only
+Scenario: globally collect every new domain passing through MITM/Fuzzer into a unified asset inventory (each new site is called back once)
+Reference: yak-project-public 009 global hot patch
 
-签名: mirrorNewWebsite(isHttps, url, req, rsp, body) (镜像类无 forward/drop)
+Signature: mirrorNewWebsite(isHttps, url, req, rsp, body) (mirror hooks have no forward/drop)
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -18,7 +18,7 @@ mirrorNewWebsite = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global mirror new website self test")

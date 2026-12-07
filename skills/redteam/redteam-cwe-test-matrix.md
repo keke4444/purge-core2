@@ -1,63 +1,63 @@
 ---
 name: redteam-cwe-test-matrix
-description: CWE 弱点分类 → 实战测试点矩阵：每个弱点类的识别信号、验证动作与判定证据，用于把扫描结果归到具体弱点并决定下一步打什么
-whenToUse: 拿到资产/指纹/扫描结果后需要把「这么多端口和页面」转成「先测哪类弱点、怎么证明」时
+description: CWE weakness classes → hands-on test matrix: the identification signal, verification action and verdict evidence for each class, used to map scan results onto a concrete weakness and decide what to attack next
+whenToUse: When an asset/fingerprint/scan result must be turned from "this many ports and pages" into "which weakness class to test first, and how to prove it"
 role: assess
 enabled: true
 source: CWE KnowledgeBase (1041 entries)
 ---
 
-# CWE 弱点 → 测试点矩阵
+# CWE weakness → test matrix
 
-用途：把扫描面收敛成弱点假设，每个弱点类给出「什么信号值得测 → 怎么测 → 拿到什么才算数」。
+Purpose: converge the scanning surface into weakness hypotheses; for each class, state "which signal is worth testing → how to test → what counts as a result".
 
-## 注入类
+## Injection classes
 
-| CWE | 弱点 | 识别信号 | 验证动作 | 判定证据 |
+| CWE | Weakness | Identification signal | Verification action | Verdict evidence |
 |---|---|---|---|---|
-| CWE-89 | SQL 注入 | 参数回显数据库错误；数字型 ID 接口；排序/筛选字段 | 单引号/双引号差异、布尔与时间盲注对照、ORDER BY 列数探测 | 布尔条件造成真实响应差异，或时间延迟随条件成立稳定出现；不能只凭报错 |
-| CWE-78 | OS 命令注入 | 文件名转换、图片处理、DNS 查询、备份恢复类功能 | 命令分隔符（; | && ），先无副作用命令确认，再取 id/whoami | 命令输出进入响应体；只有延时不算确认 |
-| CWE-94/1336 | 代码/模板注入 | 用户输入进入模板、表达式、脚本引擎 | 算术表达式探测（如 ${7*7}），再做无害系统信息读取 | 表达式被求值并回显计算结果 |
-| CWE-943 | NoSQL 注入 | JSON 参数被直接拼入查询 | 传对象而非字符串（$ne/$gt/$regex） | 认证绕过或返回集明显扩大 |
-| CWE-611 | XXE | 接收 XML/SOAP/SVG/DOCX 的接口 | 外部实体读取本地文件、先试 /etc/hostname 这类低敏文件 | 文件内容出现在响应或报错中 |
+| CWE-89 | SQL injection | parameters echo database errors; numeric-ID endpoints; sort/filter fields | single vs double quote differences, boolean and time-based blind comparison, ORDER BY column probing | a boolean condition produces a real response difference, or a time delay appears consistently as the condition holds; an error message alone does not count |
+| CWE-78 | OS command injection | filename conversion, image processing, DNS lookups, backup/restore features | command separators (; | &&), confirm first with a side-effect-free command, then take id/whoami | command output lands in the response body; a delay alone is not confirmation |
+| CWE-94/1336 | Code/template injection | user input reaches templates, expressions, script engines | arithmetic expression probe (e.g. ${7*7}), then harmless system-information reads | the expression is evaluated and the computed result is echoed |
+| CWE-943 | NoSQL injection | JSON parameters concatenated straight into queries | pass an object instead of a string ($ne/$gt/$regex) | authentication bypassed, or the result set clearly widens |
+| CWE-611 | XXE | endpoints accepting XML/SOAP/SVG/DOCX | external entities reading local files, starting with low-sensitivity files like /etc/hostname | file content appears in the response or an error |
 
-## 文件与服务端请求类
+## File and server-side request classes
 
-| CWE | 弱点 | 识别信号 | 验证动作 | 判定证据 |
+| CWE | Weakness | Identification signal | Verification action | Verdict evidence |
 |---|---|---|---|---|
-| CWE-22 | 路径穿越/任意文件读 | 文件名、模板名、语言包、日志下载参数 | ../ 逐层递进、编码绕过（%2e%2e%2f、..%5c）、绝对路径、截断 | 读到目标机真实文件片段，且是本次请求返回的 |
-| CWE-434 | 任意文件上传 | 上传点、编辑器、导入功能 | 扩展名变形、Content-Type 篡改、双扩展名、.htaccess/配置文件覆盖 | 上传后可被解析或可被直接下载执行 |
-| CWE-918 | SSRF | URL 参数、图片拉取、webhook、PDF 渲染 | 先打回环/内网段，再打云元数据地址 | 返回内部服务响应差异，或元数据凭据可读 |
-| CWE-601 | 开放重定向 | 登录后跳转、分享跳转参数 | 替换为外部域，观察 302 Location | 响应头跳转到可控域名 |
+| CWE-22 | Path traversal / arbitrary file read | filename, template name, language-pack, log-download parameters | ../ step by step, encoding bypass (%2e%2e%2f, ..%5c), absolute paths, truncation | real file fragments from the target machine, returned by this very request |
+| CWE-434 | Arbitrary file upload | upload points, editors, import features | extension mutation, Content-Type tampering, double extension, .htaccess/config override | after upload it is parsed, or can be downloaded and executed |
+| CWE-918 | SSRF | URL parameters, image fetching, webhooks, PDF rendering | loopback/internal segments first, then the cloud metadata address | the response differs for internal services, or metadata credentials are readable |
+| CWE-601 | Open redirect | post-login redirects, share-redirect parameters | swap in an external domain and watch the 302 Location | the response header redirects to a domain you control |
 
-## 认证与授权类
+## Authentication and authorization classes
 
-| CWE | 弱点 | 识别信号 | 验证动作 | 判定证据 |
+| CWE | Weakness | Identification signal | Verification action | Verdict evidence |
 |---|---|---|---|---|
-| CWE-306 | 缺失认证 | 管理接口、actuator、swagger、/api 直连 | 未带 Cookie/Token 直接请求 | 未认证拿到真实业务数据或功能 |
-| CWE-287 | 认证绕过 | 登录逻辑、验证码、JWT、单点登录 | 空口令、逻辑短路、JWT 算法混淆/未校验签名 | 以非预期身份进入系统 |
-| CWE-639 | IDOR/越权 | 数字 ID、订单号、文件 ID、租户参数 | 换 ID、换租户、换角色 token 对照 | 读到他人或更高权限的真实对象内容 |
-| CWE-798 | 硬编码凭据 | 前端 JS、配置泄露、源码仓库 | 提取密钥后直接调用其保护的能力 | 凭据实际可用（能登录或调用成功） |
-| CWE-352 | CSRF | 状态变更接口无 token | 构造跨站表单，观察是否被接受 | 无 CSRF 令牌也能完成状态变更 |
+| CWE-306 | Missing authentication | admin endpoints, actuator, swagger, direct /api access | request without Cookie/Token | real business data or functionality obtained unauthenticated |
+| CWE-287 | Authentication bypass | login logic, CAPTCHA, JWT, SSO | empty password, logic short-circuit, JWT algorithm confusion/unsigned tokens | entering the system as an unexpected identity |
+| CWE-639 | IDOR / broken access control | numeric IDs, order numbers, file IDs, tenant parameters | swap ID, tenant or role token and compare | reading another user's or a higher-privilege real object |
+| CWE-798 | Hardcoded credentials | front-end JS, leaked config, source repository | extract the key and call the capability it protects | the credential actually works (login or call succeeds) |
+| CWE-352 | CSRF | state-changing endpoints with no token | build a cross-site form and see whether it is accepted | the state change completes without a CSRF token |
 
-## 反序列化与组件类
+## Deserialization and component classes
 
-| CWE | 弱点 | 识别信号 | 验证动作 | 判定证据 |
+| CWE | Weakness | Identification signal | Verification action | Verdict evidence |
 |---|---|---|---|---|
-| CWE-502 | 不安全反序列化 | Java 序列化流、ViewState、Python pickle、PHP unserialize | 先用 DNS/HTTP 出网回连确认可达，再上 gadget | 出网回调或命令执行回显 |
-| CWE-1333 | ReDoS | 用户可控正则或长串匹配 | 递增长度测响应时间 | 耗时随输入呈非线性增长 |
-| CWE-1104 | 组件已知漏洞 | 版本指纹、favicon、报错页 | 版本比对 CVE，再实测利用链 | 在当前目标复现到影响等价的结果，版本命中本身不算 |
+| CWE-502 | Insecure deserialization | Java serialization streams, ViewState, Python pickle, PHP unserialize | confirm egress reachability with a DNS/HTTP callback first, then bring the gadget | an outbound callback, or command-execution output |
+| CWE-1333 | ReDoS | user-controllable regex, or long-string matching | measure response time at increasing lengths | time grows non-linearly with input |
+| CWE-1104 | Known vulnerable component | version fingerprint, favicon, error page | compare the version against CVEs, then test the exploitation chain | an equivalent impact reproduced on this target; a version match alone does not count |
 
-## 信息泄露类（常被低估，先做成本最低）
+## Information disclosure classes (routinely underestimated; do them first — cheapest by far)
 
-| CWE | 弱点 | 识别信号 | 判定证据 |
+| CWE | Weakness | Identification signal | Verdict evidence |
 |---|---|---|---|
-| CWE-200 | 敏感信息暴露 | 报错页、调试页、备份文件、.git、swagger | 直接读到源码、配置、内部地址或凭据 |
-| CWE-548 | 目录列表 | 目录返回文件清单 | 可浏览目录并可下载文件 |
-| CWE-209 | 报错信息泄露 | 详细堆栈、SQL 语句、路径 | 报错中包含内部实现细节 |
+| CWE-200 | Sensitive information exposure | error pages, debug pages, backup files, .git, swagger | source, config, internal addresses or credentials read directly |
+| CWE-548 | Directory listing | a directory returns a file listing | the directory can be browsed and files downloaded |
+| CWE-209 | Error-message leakage | detailed stack traces, SQL statements, paths | the error contains internal implementation detail |
 
-## 使用纪律
+## Working discipline
 
-1. 先做成本最低、证据最硬的：未授权接口、目录列表、报错页、备份文件，再进注入与反序列化。
-2. 每个假设都要有对照：正常请求做基线，只改一个变量再比状态、长度、字段、语义。
-3. 报错、延时、版本命中都只是入口信号，不是漏洞结论；结论要落到「读到了什么、进到了哪个身份」。
+1. Do the cheapest with the hardest evidence first: unauthenticated endpoints, directory listings, error pages, backup files — then move to injection and deserialization.
+2. Every hypothesis needs a control: baseline a normal request, change exactly one variable, then compare status, length, fields and semantics.
+3. Errors, delays and version matches are only entry signals, not vulnerability conclusions; a conclusion lands on "what was read, which identity was entered".

@@ -1,44 +1,44 @@
 /*
-示例: Yaklang 错误处理三板斧 (~ / if err / defer recover)
-关键词: Yaklang 错误处理, 波浪号, WavyCall, panic, recover, defer, try-catch, die
-适用场景: Yaklang 库函数普遍以最后一个返回值为 error; 掌握三种处理方式是写健壮脚本的基础
-参考: yaklang-ai-training-materials basic-syntax cap6-2-error-handling
+Example: the three Yaklang error-handling tools (~ / if err / defer recover)
+Keywords: Yaklang error handling, tilde, WavyCall, panic, recover, defer, try-catch, die
+Scenario: Yaklang library functions generally return an error as the last value; knowing the three treatments is the basis for robust scripts
+Reference: yaklang-ai-training-materials basic-syntax cap6-2-error-handling
 
-三种等价写法:
-  ret, err = f(arg); if err != nil { panic(err) }   // 手动判断
-  ret, err = f(arg); die(err)                        // die: err 非 nil 才 panic
-  ret = f(arg)~                                       // ~ 波浪号: 自动 panic
+Three equivalent forms:
+  ret, err = f(arg); if err != nil { panic(err) }   // check by hand
+  ret, err = f(arg); die(err)                        // die: panics only when err is non-nil
+  ret = f(arg)~                                       // ~ tilde: panics automatically
 */
 
-// 方式一: if err != nil 手动判断 (最显式, 可自定义降级逻辑)
-// 关键词: if err, 手动错误处理, codec.DecodeBase64
+// option one: an explicit if err != nil check (most explicit; lets you define the fallback)
+// keyword: if err, manual error handling, codec.DecodeBase64
 func testManualCheck() {
     raw, err = codec.DecodeBase64("aGVsbG8=")  /* base64("hello") */
     assert err == nil, "valid base64 should not error"
     assert string(raw) == "hello", "decoded value"
 
     _, err2 = codec.DecodeBase64("!!!not-base64!!!")
-    // 非法输入应返回 error, 此时可走降级而非崩溃
+    // invalid input should return an error; degrade here instead of crashing
     if err2 != nil {
         log.info("got expected error on invalid base64, degrade gracefully")
     }
     log.info("manual check ok")
 }
 
-// 方式二: ~ 波浪号 (WavyCall), 出错即 panic, 适合"出错就该终止"的场景
-// 关键词: 波浪号, WavyCall, 自动 panic
+// option two: the ~ tilde (WavyCall), panics on error, suits "an error should end things"
+// keyword: tilde, WavyCall, automatic panic
 func testWavy() {
     plain = codec.DecodeBase64("eWFr")~  /* base64("yak") */
     assert string(plain) == "yak", "wavy call returns value on success"
     log.info("wavy call ok")
 }
 
-// 方式三: defer + recover 捕获崩溃, 把 panic 转成可控流程
-// 关键词: defer, recover, panic, 崩溃捕获
+// option three: defer + recover to catch the crash and turn the panic into a controlled flow
+// keyword: defer, recover, panic, crash capture
 func safeDivide(a, b) {
-    // result 是 map (引用类型), 在内层函数里被 defer/recover 安全填充
-    // 把可能崩溃的逻辑放进内层 run(), recover 在 run() 内捕获,
-    // 这样外层 safeDivide 总能执行到 return result
+    // result is a map (reference type) filled safely by defer/recover in the inner function
+    // put the crash-prone logic in an inner run(), capture with recover inside run(),
+    // so the outer safeDivide can always reach `return result`
     result = {"ok": false, "value": 0, "err": ""}
     run = func() {
         defer func {
@@ -47,7 +47,7 @@ func safeDivide(a, b) {
                 result["err"] = sprintf("%v", e)
             }
         }
-        result["value"] = a / b  /* b == 0 时触发 runtime panic */
+        result["value"] = a / b  /* triggers a runtime panic when b == 0 */
         result["ok"] = true
     }
     run()
@@ -73,7 +73,7 @@ func main() {
     log.info("yaklang error handling self test passed")
 }
 
-// yak 不会自动调用 func main(), 需显式调用; 用 YAK_MAIN 守卫只在命令行运行
+// yak never calls func main() automatically, it must be called explicitly; the YAK_MAIN guard makes it run from the command line only
 if YAK_MAIN {
     main()
 }

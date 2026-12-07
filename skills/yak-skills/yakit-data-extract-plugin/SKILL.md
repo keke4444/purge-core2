@@ -1,53 +1,56 @@
 ---
 name: yakit-data-extract-plugin
 description: >-
-  解决一个高频实战痛点：在 Yakit History 里积累了某站点大量流量后，如何一键按域名捞取所有唯一
-  路径、拿到登录 Cookie，并把这些路径沉淀成可复用的 Payload 字典，再带着登录态逐路径发包扫描/Fuzz。
-  覆盖 db.QueryHTTPFlowsByKeyword 捞 History、URI 去重、Cookie 提取、db.SavePayload/YieldPayload
-  字典管理、poc.HTTP 登录态发包。当用户想"从历史流量提取数据驱动后续扫描"时使用。
+  Solves a high-frequency practical pain point: after a large amount of traffic for one site has accumulated in
+  Yakit History, how to pull every unique path for a domain in one go, obtain the login cookie, turn those paths
+  into a reusable payload dictionary, and then scan/fuzz path by path carrying the login session. Covers
+  db.QueryHTTPFlowsByKeyword for History, URI dedup, cookie extraction, db.SavePayload/YieldPayload dictionary
+  management and poc.HTTP sending with a session. Use when the user wants to "extract data from historical traffic
+  to drive follow-up scanning".
 ---
 
-# SKILL: Yakit 历史数据提取与字典驱动扫描
+# SKILL: Yakit history data extraction and dictionary-driven scanning
 
-> AI LOAD INSTRUCTION: 本 skill 针对一个具体痛点——“在 History 里堆了一堆某域名的流量，
-> 想把唯一路径全捞出来、拿到登录 Cookie，然后接着扫/Fuzz”。给出两个端到端可运行示例：
-> 按域名捞流量并去重提 Cookie、把去重路径接入 Payload 字典并带登录态真实发包扫描。
-> 两个示例都 `yak <file>` 自测通过，其中扫描示例会起本地真实靶站发真实 HTTP 请求作为证据。
+> AI LOAD INSTRUCTION: this skill targets one concrete pain point — "History is piled high with traffic for one
+> domain; pull out every unique path, grab the login cookie, then carry on scanning/fuzzing". Two end-to-end
+> runnable examples are given: pull traffic by domain, dedup it and extract the cookie; and feed the deduplicated
+> paths into a payload dictionary and send real requests with the session. Both pass `yak <file>` self-test; the
+> scanning example spins up a real local target site and sends real HTTP requests as evidence.
 
-## 0. 相关路由
+## 0. Related routes
 
-- 总入口：[yak](../yak/SKILL.md)
-- 数据库 API（KV / Payload / 查询）：[yaklang-database](../yaklang-database/SKILL.md)
-- 想在 MITM 阶段直接采集而非事后捞库：[mitm-hotpatch](../mitm-hotpatch/SKILL.md)
-- 训练材料交叉引用：`yaklang-ai-training-materials/library-usage/db/db-practice.yak`
+- Entry point: [yak](../yak/SKILL.md)
+- Database APIs (KV / Payload / queries): [yaklang-database](../yaklang-database/SKILL.md)
+- To collect during the MITM stage instead of mining the store afterwards: [mitm-hotpatch](../mitm-hotpatch/SKILL.md)
+- Training-material cross-reference: `yaklang-ai-training-materials/library-usage/db/db-practice.yak`
 
-## 1. 痛点拆解
+## 1. Breaking down the pain point
 
-一个常见的工作流被卡在“数据搬运”上：
+A common workflow gets stuck on "moving data around":
 
 ```mermaid
 flowchart LR
-    H[History 大量流量] --> Q[按 domain 捞取]
-    Q --> D[URI 去重]
-    Q --> C[提取登录 Cookie]
-    D --> P[沉淀 Payload 字典]
-    P --> S[带 Cookie 逐路径发包扫描]
+    H[lots of History traffic] --> Q[pull by domain]
+    Q --> D[URI dedup]
+    Q --> C[extract login cookie]
+    D --> P[settle into a payload dictionary]
+    P --> S[send per-path requests with the cookie]
     C --> S
 ```
 
-手工做这件事很痛：路径重复、query 干扰去重、Cookie 散落在不同请求里、扫描时忘了带登录态。
-本 skill 用 `db` + `poc` 把每一步都脚本化。
+Doing this by hand hurts: duplicate paths, query strings interfering with dedup, cookies scattered across requests, and forgetting the session at scan time.
+This skill scriptifies every step with `db` + `poc`.
 
-## 2. 按 domain 捞 History + URI 去重 + 提取 Cookie
+## 2. Pull History by domain + URI dedup + extract the cookie
 
-核心数据形态（先核实，勿臆测）：
+The core data shapes (verify first, do not guess):
 
-| 来源 | 形态 |
+| Source | Shape |
 | --- | --- |
-| `db.QueryHTTPFlowsByKeyword(domain)` | 返回 `*HTTPFlow` 迭代器（channel） |
-| `flow.Url` | 完整 URL 字符串 |
-| `flow.Request` | `codec.StrconvQuote` 后的字符串，需 `codec.StrconvUnquote` 取原始字节 |
-| 登录 Cookie | `poc.GetHTTPPacketHeader(req, "Cookie")` |
+| `db.QueryHTTPFlowsByKeyword(domain)` | returns an iterator (channel) of `*HTTPFlow` |
+| `flow.Url` | the full URL string |
+| `flow.Request` | a string after `codec.StrconvQuote`; use `codec.StrconvUnquote` to get the raw bytes back |
+| login cookie | `poc.GetHTTPPacketHeader(req, "Cookie")` |
 
 ```yak
 collectFromHistory = func(domain) {
@@ -56,42 +59,42 @@ collectFromHistory = func(domain) {
         req = codec.StrconvUnquote(flow.Request)~
         pairs = append(pairs, {"url": flow.Url, "req": []byte(req)})
     }
-    return analyzePairs(pairs)   // 归一化去重 + 收集 cookie
+    return analyzePairs(pairs)   // normalized dedup + cookie collection
 }
 ```
 
-去重 key 用“去掉 scheme 与 query 后的 host+path”，避免 `?page=1` / `?page=2` 被当成两条。
+Use "host+path with the scheme and query stripped" as the dedup key, so `?page=1` / `?page=2` are not counted as two entries.
 
-完整示例：[examples/collect-domain-urls.yak](examples/collect-domain-urls.yak)
+Full example: [examples/collect-domain-urls.yak](examples/collect-domain-urls.yak)
 
-## 3. 去重路径接 Payload 字典 + 带登录态发包扫描
+## 3. Feed deduplicated paths into a payload dictionary + scan with the session
 
-把路径沉淀成 Yakit Payload 字典（持久化、可在 Web Fuzzer / 扫描器里复用），再带 Cookie 逐条发包，
-用状态码区分存活/不存在：
+Settle the paths into a Yakit payload dictionary (persisted, reusable from Web Fuzzer / the scanner), then send them one by one with the cookie and use the status code to tell live from absent:
 
 ```yak
-db.SavePayload(group, dedupPaths(paths))~        // 去重后入库
-for path in db.YieldPayload(group) {             // 迭代字典逐条扫描
+db.SavePayload(group, dedupPaths(paths))~        // store after dedup
+for path in db.YieldPayload(group) {             // iterate the dictionary and scan each entry
     raw = sprintf("GET %s HTTP/1.1\r\nHost: %s\r\nCookie: %s\r\nConnection: close\r\n\r\n", path, hostport, cookie)
     rsp, _ = poc.HTTP(raw, poc.timeout(5), poc.save(false))~
-    code = poc.GetStatusCodeFromResponse(rsp)    // 200 存活 / 404 不存在
+    code = poc.GetStatusCodeFromResponse(rsp)    // 200 live / 404 absent
 }
 ```
 
-完整示例：[examples/path-scan-with-payload.yak](examples/path-scan-with-payload.yak)
-（自测会在本地随机端口起真实靶站，真正发出 HTTP 请求并校验状态码与 Cookie 透传）
+Full example: [examples/path-scan-with-payload.yak](examples/path-scan-with-payload.yak)
+(the self-test starts a real target site on a random local port, really sends HTTP requests, and checks the status code and cookie passthrough)
 
-## 4. 坑（先核实再写）
+## 4. Pitfalls (verify before writing)
 
-- `flow.Request` / `flow.Response` 是 strconv-quote 之后的字符串，直接当原文用会带转义；务必
-  `codec.StrconvUnquote(...)~`。
-- `db.YieldPayload(group)` 直接产出 payload 内容字符串，不是带 `.Content` 字段的对象，直接用 `p`。
-- `db.SavePayload` 写的是 profile 持久库；脚本里用唯一前缀的 group 并 `defer db.DeletePayloadByGroup(group)` 清理，避免污染。
-- 去重一定要先剥掉 query，否则同一接口的不同分页会被当成不同 URI。
-- 发包扫描务必 `poc.timeout(...)` + `poc.save(false)`（自测/批量时不写库），避免卡死与污染 History。
+- `flow.Request` / `flow.Response` are strconv-quoted strings; using them as raw text keeps the escapes — always
+  `codec.StrconvUnquote(...)~`.
+- `db.YieldPayload(group)` yields the payload content string directly, not an object with a `.Content` field; use `p` as-is.
+- `db.SavePayload` writes to the persistent profile store; in a script use a uniquely prefixed group and clean up with
+  `defer db.DeletePayloadByGroup(group)` so nothing is polluted.
+- Always strip the query before dedup, or different pages of the same endpoint are treated as different URIs.
+- When scanning, always use `poc.timeout(...)` + `poc.save(false)` (no store writes during self-test/batch runs) to avoid hangs and History pollution.
 
-## 5. 如何验证你写的提取/扫描脚本
+## 5. How to verify the extraction/scanning script you wrote
 
-- 直接 `yak your-script.yak`，让 `YAK_MAIN` 自测块用合成数据 + 本地靶站跑通逻辑。
-- 想验证真实 History 捞取，可先用 [mitm-hotpatch](../mitm-hotpatch/SKILL.md) 采集几条流量再跑。
-- 工具链与命令行验证方式见 [yaklang-toolchain](../yaklang-toolchain/SKILL.md)。
+- Just run `yak your-script.yak` and let the `YAK_MAIN` self-test block exercise the logic with synthetic data plus a local target site.
+- To verify against real History, first capture a few flows with [mitm-hotpatch](../mitm-hotpatch/SKILL.md) and then run it.
+- For the toolchain and command-line verification methods see [yaklang-toolchain](../yaklang-toolchain/SKILL.md).

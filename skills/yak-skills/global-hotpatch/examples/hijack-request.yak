@@ -1,23 +1,23 @@
 /*
-示例: [全局] hijackHTTPRequest 给所有出站请求盖全局标记
-关键词: 全局热加载, GlobalHotPatch, hijackHTTPRequest, 全局标记, forward, 执行顺序
-适用场景: 一处配置, MITM 与所有 Fuzzer Tab 共享; 全局 hook 先于模块 hook 执行, 适合统一打标/灰度
-参考: yak-project-public 009 全局热加载; yakit 全局热加载默认模板
+Example: [global] hijackHTTPRequest - stamp a global marker on every outbound request
+Keywords: global hot patch, GlobalHotPatch, hijackHTTPRequest, global marker, forward, execution order
+Scenario: one configuration shared by MITM and every Fuzzer tab; global hooks run before module hooks, which suits unified tagging/canarying
+Reference: yak-project-public 009 global hot patch; the default yakit global hot-patch template
 
-全局与 MITM 共用同一套 hook 与签名 (见 mitm-hotpatch), 区别只在: 全局先执行, 跨 MITM+Fuzzer 生效
-签名: hijackHTTPRequest(isHttps, url, req, forward, drop)
+Global and MITM share the same hook set and signatures (see mitm-hotpatch); the only differences are that global runs first and applies across MITM+Fuzzer
+Signature: hijackHTTPRequest(isHttps, url, req, forward, drop)
 */
 
 // ===== HOT PATCH TEMPLATE START =====
 GLOBAL_HEADER = "X-Yakit-Global-HotPatch"
 
 hijackHTTPRequest = func(isHttps, url, req, forward, drop) {
-    // 证明全局 hook 命中了每一个请求; 模块 hook 之后还能继续改
+    // proves the global hook hit every request; module hooks can still modify it afterwards
     forward(poc.ReplaceHTTPPacketHeader(req, GLOBAL_HEADER, "1"))
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global hijack request mark self test")

@@ -6,8 +6,8 @@ description: >-
   vulnerability triage, exploit path planning, authorized pentest, code audit,
   source-leak mining, middleware audit, SOC triage, detection engineering,
   incident response, or choosing the right next category skill before any deep
-  topic skill. Also use when the user mentions 安全工程师, 渗透测试, 红队, 蓝队, 代码审计,
-  源码泄露, SRC. Enforce impact-first testing, finish the current asset cluster
+  topic skill. Also use when the user mentions security engineer, penetration testing, red team, blue team, code audit,
+  source leak, SRC. Enforce impact-first testing, finish the current asset cluster
   before expanding, follow half-chains to real control, and require live
   verification of secrets.
 ---

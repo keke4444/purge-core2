@@ -1,10 +1,10 @@
 /*
-示例: [全局] mirrorHTTPFlow 全站流量审计计数
-关键词: 全局热加载, GlobalHotPatch, mirrorHTTPFlow, 全站审计, 仅观察
-适用场景: 全局层面对所有经过的流量做统一计数/审计 (MITM 与 Fuzzer 都会汇入), 镜像类只观察不改写
-参考: yak-project-public 009 全局热加载
+Example: [global] mirrorHTTPFlow - site-wide traffic audit counting
+Keywords: global hot patch, GlobalHotPatch, mirrorHTTPFlow, site-wide audit, observe only
+Scenario: do unified counting/auditing of all traffic at the global layer (MITM and Fuzzer both feed in); mirror hooks observe and never rewrite
+Reference: yak-project-public 009 global hot patch
 
-签名: mirrorHTTPFlow(isHttps, url, req, rsp, body) (镜像类无 forward/drop)
+Signature: mirrorHTTPFlow(isHttps, url, req, rsp, body) (mirror hooks have no forward/drop)
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -18,7 +18,7 @@ mirrorHTTPFlow = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global mirror http flow audit self test")

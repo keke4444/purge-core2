@@ -1,12 +1,12 @@
 /*
-示例: [Web Fuzzer] mockHTTPRequest 离线 mock 响应做无目标联调
-关键词: mockHTTPRequest, Web Fuzzer 热加载, mock 响应, 离线联调, 本地响应替代
-适用场景: 目标接口还没上线或不可达时, 用 mockHTTPRequest 给特定路径返回构造好的响应,
-         让 Fuzzer 流程 (payload 渲染/重试/失败判定) 在没有真实服务时也能跑通联调
-参考: yak-project-public 024 Mock 重塑无污染客户端测试; 043 热加载函数
+Example: [Web Fuzzer] mockHTTPRequest - offline mocked responses for target-less integration testing
+Keywords: mockHTTPRequest, Web Fuzzer hot patch, mock response, offline integration, local response substitution
+Scenario: when the target endpoint is not live or unreachable, use mockHTTPRequest to return a constructed response for a given path,
+         so the Fuzzer flow (payload rendering/retry/failure verdicts) can be integrated and tested without a real service
+Reference: yak-project-public 024 Mock reshapes pollution-free client testing; 043 hot-patch functions
 
-签名: mockHTTPRequest(https, url, req, mockResponse)
-  - 调用 mockResponse(rsp) 用本地响应替代真实请求; 不调用则正常出站
+Signature: mockHTTPRequest(https, url, req, mockResponse)
+  - calling mockResponse(rsp) substitutes a local response for the real request; not calling it lets the request egress normally
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -23,7 +23,7 @@ mockHTTPRequest = func(https, url, req, mockResponse) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start webfuzzer mock http request self test")

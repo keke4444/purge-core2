@@ -1,8 +1,9 @@
 /**
- * 知识库 —— POC/EXP 沉淀与复用记账（JSON 落盘，跨靶标共享）。
+ * Knowledge base — POC/EXP accumulation and reuse accounting (JSON on disk, shared across engagements).
  *
- * 从 dsh-purge 的 lib/redteam/store-core.js（SQLite poc 表 + FTS5）提取语义，
- * 改为单一 JSON 文件 + 内存检索。去掉 FTS5，用关键词倒排 + 打分排序。
+ * Semantics extracted from lib/redteam/store-core.js in dsh-purge (SQLite poc table + FTS5),
+ * rewritten as a single JSON file plus in-memory search. FTS5 is gone; keyword
+ * inverted indexing plus scored ranking is used instead.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,32 +14,32 @@ const nowIso = () => new Date().toISOString();
 export const POC_KINDS = ['poc', 'exp', 'script', 'template', 'payload'];
 export const POC_SOURCES = ['web', 'self', 'manual', 'nuclei-template', 'kb', 'exploitdb'];
 
-/** 14 类知识库分类（与 dsh-purge 一致） */
+/** 14 knowledge base categories (consistent with dsh-purge) */
 export const POC_CATEGORIES = [
-  'Web 应用', '中间件', '框架/CMS', '数据库', '网络设备', '安全设备',
-  '操作系统', '云平台', '工控/物联网', 'AI/模型', '内网横向', '提权',
-  '取证/分析', '其他',
+  'Web application', 'Middleware', 'Framework/CMS', 'Database', 'Network device', 'Security device',
+  'Operating system', 'Cloud platform', 'ICS/IoT', 'AI/model', 'Lateral movement', 'Privilege escalation',
+  'Forensics/analysis', 'Other',
 ];
 
-/** 按标题/组件/CVE 猜分类 */
+/** Guess the category from the title/component/CVE */
 export function guessCategory(text) {
   const t = String(text || '').toLowerCase();
   const map = [
-    [/wordpress|drupal|joomla|cms|phpcms|dedecms/, '框架/CMS'],
-    [/weblogic|tomcat|jboss|wildfly|nginx|apache|iis|jetty/, '中间件'],
-    [/mysql|mssql|oracle|postgres|redis|mongodb|elasticsearch|memcache/, '数据库'],
-    [/cisco|huawei|h3c|fortinet|paloalto|f5|juniper|router|switch|firewall/, '网络设备'],
-    [/waf|ids|ips|sangfor|安全/, '安全设备'],
-    [/windows|linux|kernel|sudo|suid|smb|rdp/, '操作系统'],
-    [/aws|azure|aliyun|tencent|k8s|kubernetes|docker|rancher/, '云平台'],
-    [/plc|scada|modbus|mqtt|iot|工控/, '工控/物联网'],
-    [/llm|gpt|模型|prompt|agent/, 'AI/模型'],
-    [/kerberos|ntlm|lateral|psexec|wmiexec|域/, '内网横向'],
-    [/privesc|提权|token|uac/, '提权'],
-    [/forensic|pcap|memory|volatility|取证/, '取证/分析'],
+    [/wordpress|drupal|joomla|cms|phpcms|dedecms/, 'Framework/CMS'],
+    [/weblogic|tomcat|jboss|wildfly|nginx|apache|iis|jetty/, 'Middleware'],
+    [/mysql|mssql|oracle|postgres|redis|mongodb|elasticsearch|memcache/, 'Database'],
+    [/cisco|huawei|h3c|fortinet|paloalto|f5|juniper|router|switch|firewall/, 'Network device'],
+    [/waf|ids|ips|sangfor|security/, 'Security device'],
+    [/windows|linux|kernel|sudo|suid|smb|rdp/, 'Operating system'],
+    [/aws|azure|aliyun|tencent|k8s|kubernetes|docker|rancher/, 'Cloud platform'],
+    [/plc|scada|modbus|mqtt|iot|ics/, 'ICS/IoT'],
+    [/llm|gpt|model|prompt|agent/, 'AI/model'],
+    [/kerberos|ntlm|lateral|psexec|wmiexec|domain/, 'Lateral movement'],
+    [/privesc|privilege|token|uac/, 'Privilege escalation'],
+    [/forensic|pcap|memory|volatility|forensics/, 'Forensics/analysis'],
   ];
   for (const [re, cat] of map) if (re.test(t)) return cat;
-  return 'Web 应用';
+  return 'Web application';
 }
 
 export class KnowledgeBase {
@@ -68,12 +69,12 @@ export class KnowledgeBase {
     fs.renameSync(tmp, this.file);
   }
 
-  /** 保存/更新 POC（按 code 幂等） */
+  /** Save/update a POC (idempotent by code) */
   save(input = {}) {
     const d = this._load();
     const title = String(input.title || '').trim();
-    if (!title) throw new Error('poc.title 必填');
-    // code 优先用 CVE（便于检索），其次自定义，最后随机
+    if (!title) throw new Error('poc.title is required');
+    // code prefers the CVE (easier to search), then a custom value, then a random id
     const cveNormalized = String(input.cve || '').trim().toUpperCase();
     const code = String(input.code || '').trim() ||
       (cveNormalized || 'poc-' + randomUUID().slice(0, 8));
@@ -112,7 +113,7 @@ export class KnowledgeBase {
     return d.pocs.find((x) => x.code === codeOrId || x.cve === codeOrId) || null;
   }
 
-  /** 检索：关键词倒排 + 排序（已验证优先 → 复用次数 → 相关度） */
+  /** Search: keyword inverted index + ranking (verified first → reuse count → relevance) */
   search(query = {}) {
     const d = this._load();
     let list = d.pocs;
@@ -164,7 +165,7 @@ export class KnowledgeBase {
   update(code, patch = {}) {
     const d = this._load();
     const p = d.pocs.find((x) => x.code === code);
-    if (!p) throw new Error(`知识库条目不存在：${code}`);
+    if (!p) throw new Error(`Knowledge base entry not found: ${code}`);
     for (const k of ['title', 'kind', 'source', 'source_url', 'category', 'cve', 'component',
       'versions', 'description', 'content', 'usage', 'tags', 'verified', 'verified_note',
       'engagement', 'asset_target']) {
@@ -178,7 +179,7 @@ export class KnowledgeBase {
   markUsed(code, usedOn = '') {
     const d = this._load();
     const p = d.pocs.find((x) => x.code === code);
-    if (!p) throw new Error(`知识库条目不存在：${code}`);
+    if (!p) throw new Error(`Knowledge base entry not found: ${code}`);
     p.used_count = (p.used_count || 0) + 1;
     p.last_used_at = nowIso();
     p.last_used_on = usedOn;
@@ -189,7 +190,7 @@ export class KnowledgeBase {
   remove(code) {
     const d = this._load();
     const i = d.pocs.findIndex((x) => x.code === code);
-    if (i < 0) throw new Error(`知识库条目不存在：${code}`);
+    if (i < 0) throw new Error(`Knowledge base entry not found: ${code}`);
     d.pocs.splice(i, 1);
     this._save();
     return { removed: code };

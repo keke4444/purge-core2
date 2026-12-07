@@ -1,18 +1,18 @@
 /*
-示例: [全局] hijackHTTPResponseEx 凭请求上下文有条件改写响应
-关键词: 全局热加载, GlobalHotPatch, hijackHTTPResponseEx, 请求上下文, 条件改写, forward
-适用场景: 全局层面只对带特定请求头的调试流量改写响应 (拿到 req+rsp), 其余流量原样放行
-参考: yak-project-public 009 全局热加载
+Example: [global] hijackHTTPResponseEx - conditionally rewrite responses using request context
+Keywords: global hot patch, GlobalHotPatch, hijackHTTPResponseEx, request context, conditional rewrite, forward
+Scenario: at the global layer, rewrite the response only for debug traffic carrying a specific request header (req+rsp both available), and pass all other traffic through untouched
+Reference: yak-project-public 009 global hot patch
 
-全局与 MITM 共用 hook (见 mitm-hotpatch/examples/hijack-response-ex.yak)
-签名: hijackHTTPResponseEx(isHttps, url, req, rsp, forward, drop)
+Global and MITM share hooks (see mitm-hotpatch/examples/hijack-response-ex.yak)
+Signature: hijackHTTPResponseEx(isHttps, url, req, rsp, forward, drop)
 */
 
 // ===== HOT PATCH TEMPLATE START =====
 DEBUG_REQ_HEADER = "X-Yak-Debug"
 
 hijackHTTPResponseEx = func(isHttps, url, req, rsp, forward, drop) {
-    // 只有请求带调试头时才在响应里追加全局调试标记, 体现 Ex 需要 req 上下文
+    // append the global debug marker to the response only when the request carries the debug header, showing that Ex needs req context
     if poc.GetHTTPPacketHeader(req, DEBUG_REQ_HEADER) != "1" {
         forward(rsp)
         return
@@ -21,7 +21,7 @@ hijackHTTPResponseEx = func(isHttps, url, req, rsp, forward, drop) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global hijack response ex self test")
@@ -32,12 +32,12 @@ func runSelfTest() {
 
     rsp := []byte("HTTP/1.1 200 OK\r\n\r\nok")
 
-    // 带调试头 -> 追加标记
+    // with the debug header -> append the marker
     dbgReq := []byte("GET / HTTP/1.1\r\nHost: t.local\r\nX-Yak-Debug: 1\r\n\r\n")
     hijackHTTPResponseEx(false, "http://t.local/", dbgReq, rsp, forward, drop)
     assert poc.GetHTTPPacketHeader(captured["rsp"], "X-Yakit-Global-Debug") == "matched", "debug traffic should be marked"
 
-    // 普通请求 -> 不改
+    // an ordinary request -> no change
     captured["rsp"] = []byte("")
     plainReq := []byte("GET / HTTP/1.1\r\nHost: t.local\r\n\r\n")
     hijackHTTPResponseEx(false, "http://t.local/", plainReq, rsp, forward, drop)

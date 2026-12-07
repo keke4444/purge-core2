@@ -1,8 +1,9 @@
 /**
- * 证据账本 —— claimed → observed 的核实链（JSON 落盘）。
+ * Evidence ledger — the claimed → observed verification chain (JSON on disk).
  *
- * 从 dsh-purge 的 lib/redteam/evidence-ledger.mjs（507 行，SQLite）提取。
- * 核心机制保留：内容寻址 ev_id（SHA-256 规范化语义）+ 四档置信度 + 未解问题登记。
+ * Extracted from lib/redteam/evidence-ledger.mjs in dsh-purge (507 lines, SQLite).
+ * Core mechanics retained: content-addressed ev_id (SHA-256 over canonical semantics)
+ * + four confidence tiers + open question registration.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,16 +11,16 @@ import { createHash } from 'node:crypto';
 
 const nowIso = () => new Date().toISOString();
 
-/** 四档置信度：claimed 必须核实才能升级 */
+/** Four confidence tiers: claimed must be verified before it can be upgraded */
 export const EVIDENCE_CONFIDENCE = ['claimed', 'observed', 'derived', 'inferred'];
 export const EVIDENCE_AUTHORITY = [
   'tool-output', 'database-record', 'screenshot', 'request-replay',
   'subagent-report', 'operator-input', 'manual',
 ];
-/** 这两档禁止直接说「已拿到」 */
+/** These two tiers may not be reported as "obtained" */
 export const NEEDS_VERIFICATION = ['claimed', 'inferred'];
 
-/** 规范化 JSON：键按码点排序，确保语义相同哈希必同 */
+/** Canonical JSON: keys sorted by code point, so equal semantics always hash equal */
 function canonicalize(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return '[' + value.map(canonicalize).join(',') + ']';
@@ -27,7 +28,7 @@ function canonicalize(value) {
   return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalize(value[k])).join(',') + '}';
 }
 
-/** 内容寻址 id：同一内容哈希必同，改一字哈希就变 */
+/** Content-addressed id: same content hashes the same, one character change alters the hash */
 export function evidenceId(semantic) {
   return 'ev_' + createHash('sha256').update(canonicalize(semantic), 'utf8').digest('hex');
 }
@@ -61,12 +62,12 @@ export class EvidenceLedger {
   }
 
   /**
-   * 记录一条证据。同内容重复记录会被识别（duplicate=true）。
+   * Record one piece of evidence. Identical content is recognized (duplicate=true).
    */
   record(input = {}) {
     const d = this._load();
     const operation = String(input.operation || '').trim();
-    if (!operation) throw new Error('evidence.operation 必填');
+    if (!operation) throw new Error('evidence.operation is required');
     const confidence = EVIDENCE_CONFIDENCE.includes(input.confidence) ? input.confidence : 'observed';
     const params = input.parameters || {};
     const result = input.result ?? '';
@@ -111,12 +112,12 @@ export class EvidenceLedger {
   }
 
   /**
-   * 核对：子智能体说 A，库里记的是不是真的 A（hash 级）。
+   * Verification: the subagent claims A — does the ledger actually record A (at hash level).
    */
   verify(input = {}) {
     const claimedId = input.claimed_ev_id || input.ev_id;
     const claimed = this.get(claimedId);
-    if (!claimed) throw new Error(`证据不存在：${claimedId}`);
+    if (!claimed) throw new Error(`Evidence not found: ${claimedId}`);
     const actualId = evidenceId({
       operation: input.operation ?? claimed.operation,
       parameters: input.parameters ?? claimed.parameters,
@@ -127,19 +128,19 @@ export class EvidenceLedger {
       actual_ev_id: actualId,
       matched: claimedId === actualId,
       note: claimedId === actualId
-        ? '回报与账本一致'
-        : '不一致：子智能体改口、夸大，或库里没有这条',
+        ? 'Report matches the ledger'
+        : 'Mismatch: the subagent changed its story, exaggerated, or this entry is not in the ledger',
     };
   }
 
-  /** 把 claimed/inferred 升级为 observed（必须带核实结果） */
+  /** Upgrade claimed/inferred to observed (the verification result is mandatory) */
   upgrade(input = {}) {
     const d = this._load();
     const id = input.claimed_ev_id || input.ev_id;
     const e = d.entries.find((x) => x.ev_id === id);
-    if (!e) throw new Error(`证据不存在：${id}`);
+    if (!e) throw new Error(`Evidence not found: ${id}`);
     if (!input.verified_result) {
-      throw new Error('upgrade 必须带 verified_result（你亲自验证的回显/数据）');
+      throw new Error('upgrade requires verified_result (the output/data you verified yourself)');
     }
     if (e.confidence === 'observed') return { ev_id: id, already: true };
     e.confidence = 'observed';
@@ -147,13 +148,13 @@ export class EvidenceLedger {
     e.verified_result = input.verified_result;
     e.verified_at = nowIso();
     const newId = evidenceId({ operation: e.operation, parameters: e.parameters, result: input.verified_result });
-    // 升级后的 observed 链接回原 claimed，审计链不断
+    // The upgraded observed entry links back to the original claimed one; the audit chain stays intact
     e.upgraded_from = id;
     this._save();
     return { ev_id: id, confidence: 'observed', verified_result: input.verified_result, derived_ev_id: newId };
   }
 
-  /** 未核实的条数（claimed + inferred） */
+  /** Count of unverified entries (claimed + inferred) */
   unverifiedCount(engagement) {
     let list = this._load().entries;
     if (engagement) list = list.filter((e) => e.engagement === engagement);
@@ -161,15 +162,15 @@ export class EvidenceLedger {
     return {
       count: n,
       must_report: n > 0,
-      hint: n > 0 ? `还有 ${n} 条未核实，汇报时必须提醒` : '全部已核实',
+      hint: n > 0 ? `${n} entries are still unverified; the report must call this out` : 'All verified',
     };
   }
 
-  // ── 未解问题（ResidualUnknown 的红队语义） ──
+  // ── Open questions (the red team semantics of ResidualUnknown) ──
   recordUnknown(input = {}) {
     const d = this._load();
     const question = String(input.question || '').trim();
-    if (!question) throw new Error('unknown.question 必填');
+    if (!question) throw new Error('unknown.question is required');
     const domain = input.domain || 'general';
     const exist = d.unknowns.find((u) => u.question === question && u.domain === domain && u.status !== 'resolved');
     if (exist) return { unk_id: exist.unk_id, duplicate: true };
@@ -191,7 +192,7 @@ export class EvidenceLedger {
   resolveUnknown(input = {}) {
     const d = this._load();
     const u = d.unknowns.find((x) => x.unk_id === input.unk_id);
-    if (!u) throw new Error(`未解问题不存在：${input.unk_id}`);
+    if (!u) throw new Error(`Open question not found: ${input.unk_id}`);
     const status = ['resolved', 'contradicted', 'withdrawn', 'blocked'].includes(input.status)
       ? input.status : 'resolved';
     u.status = status;

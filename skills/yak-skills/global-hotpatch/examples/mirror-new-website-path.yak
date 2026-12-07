@@ -1,10 +1,10 @@
 /*
-示例: [全局] mirrorNewWebsitePath 全站路径清单
-关键词: 全局热加载, GlobalHotPatch, mirrorNewWebsitePath, 路径发现, 同域名同路径一次, 仅观察
-适用场景: 全局收集所有新路径形成统一站点目录结构 (同域名下每个路径只回调一次)
-参考: yak-project-public 009 全局热加载
+Example: [global] mirrorNewWebsitePath - site-wide path inventory
+Keywords: global hot patch, GlobalHotPatch, mirrorNewWebsitePath, path discovery, once per domain+path, observe only
+Scenario: globally collect every new path into a unified site directory structure (each path under a domain is called back once)
+Reference: yak-project-public 009 global hot patch
 
-签名: mirrorNewWebsitePath(isHttps, url, req, rsp, body) (镜像类无 forward/drop)
+Signature: mirrorNewWebsitePath(isHttps, url, req, rsp, body) (mirror hooks have no forward/drop)
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -21,7 +21,7 @@ mirrorNewWebsitePath = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global mirror new website path self test")

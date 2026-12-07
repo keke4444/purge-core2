@@ -1,16 +1,16 @@
 /*
-示例: [全局] 内网 SM4-CBC 透明加解密 + 入库明文
-关键词: 全局热加载, GlobalHotPatch, SM4-CBC, 国密, beforeRequest, afterRequest, hijackSaveHTTPFlow, 协议归一化
-适用场景: 全站统一国密 SM4-CBC 加密的内网业务, 装上本全局模板后所有 MITM/Fuzzer 流量自动加解密, 入库再存明文便于排查
-参考: yak-project-public 009 (2026-03-18) 全局热加载
+Example: [global] internal SM4-CBC transparent encryption/decryption + plaintext recorded
+Keywords: global hot patch, GlobalHotPatch, SM4-CBC, Chinese national crypto, beforeRequest, afterRequest, hijackSaveHTTPFlow, protocol normalization
+Scenario: an internal business that encrypts everything with the Chinese national SM4-CBC; install this global template and every MITM/Fuzzer flow is encrypted/decrypted automatically, with plaintext stored on record for easier investigation
+Reference: yak-project-public 009 (2026-03-18) global hot patch
 
-全局热加载执行顺序: 全局 HotPatch -> 模块 HotPatch (MITM/Fuzzer), 同时只能启用 1 个
-本例复用 beforeRequest/afterRequest/hijackSaveHTTPFlow 三个共享 hook
+Global hot-patch execution order: global HotPatch -> module HotPatch (MITM/Fuzzer); only one can be enabled at a time
+This example reuses the three shared hooks beforeRequest/afterRequest/hijackSaveHTTPFlow
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-SM4_KEY = "1234567890123456"  /* 16 字节 SM4 密钥 */
-SM4_IV = "1234567890123456"   /* 16 字节 IV */
+SM4_KEY = "1234567890123456"  /* 16-byte SM4 key */
+SM4_IV = "1234567890123456"   /* 16-byte IV */
 
 tryEncryptBody = func(packet) {
     body = poc.GetHTTPPacketBody(packet)
@@ -49,7 +49,7 @@ hijackSaveHTTPFlow = func(flow, modify, drop) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global sm4 transparent self test")
@@ -69,7 +69,7 @@ func runSelfTest() {
     decRsp = afterRequest(false, []byte(mockReq), encReq, []byte(mockRsp), []byte(mockRsp))
     assert string(poc.GetHTTPPacketBody(decRsp)) == rspPlain, "response decrypt mismatch"
 
-    // 入库时把响应改成明文并打标签
+    // at record time, rewrite the response to plaintext and tag it
     tags = []
     flow = make(map[string]any)
     flow["Response"] = codec.StrconvQuote(string(mockRsp))

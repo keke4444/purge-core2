@@ -1,12 +1,12 @@
 /*
-示例: [响应劫持] hijackHTTPResponseEx 删除阻断型 JS
-关键词: hijackHTTPResponseEx, MITM 热加载, 响应改写, alert 屏蔽, location.href, 调试拦截
-适用场景: 后台页面 JS 自动 alert("未授权") 然后 location.href 跳转登录页, 把这些 JS 改成无害写法以停在调试页面
-参考: yak-project-public 031 (2025-10-17) MITM 热加载全流程解析 场景二
+Example: [response hijack] hijackHTTPResponseEx - remove blocking JS
+Keywords: hijackHTTPResponseEx, MITM hot patch, response rewrite, alert suppression, location.href, debug interception
+Scenario: a back-office page's JS fires alert("unauthorized") and then location.href-redirects to the login page; rewrite that JS into something harmless so the debug page stays
+Reference: yak-project-public 031 (2025-10-17) full walkthrough of the MITM hot patch, scenario two
 
-签名: hijackHTTPResponseEx(isHttps, url, req, rsp, forward, drop)
-  - 同时拿到请求和响应, 通过 forward(rsp) 放行改写后的响应
-  - hijackHTTPResponse(isHttps, url, rsp, forward, drop) 是不带 req 的简化版
+Signature: hijackHTTPResponseEx(isHttps, url, req, rsp, forward, drop)
+  - gets both the request and the response; release the rewritten response with forward(rsp)
+  - hijackHTTPResponse(isHttps, url, rsp, forward, drop) is the simplified version without req
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -16,8 +16,8 @@ JS_REPLACEMENTS = [
     ["location.replace(", "console.log('REPLACE_BYPASSED',"],
 ]
 
-// 只对 js / html 类型响应改写
-// 关键词: poc.GetHTTPPacketHeader, Content-Type 判定
+// rewrite only js / html responses
+// keyword: poc.GetHTTPPacketHeader, Content-Type check
 needRewrite = func(rsp) {
     lower = str.ToLower(poc.GetHTTPPacketHeader(rsp, "Content-Type"))
     return str.Contains(lower, "javascript") || str.Contains(lower, "html")
@@ -42,7 +42,7 @@ hijackHTTPResponseEx = func(isHttps, url, req, rsp, forward, drop) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start hijack response strip js self test")
@@ -61,7 +61,7 @@ func runSelfTest() {
     assert str.Contains(newBody, "ALERT_BYPASSED"), "should contain bypass marker"
     assert str.Contains(newBody, "__bypassed_href"), "location.href should be replaced"
 
-    // 非 js/html 响应保持原样
+    // non js/html responses stay untouched
     jsonBody = `{"alert(":1,"location.href":"x"}`
     jsonRsp := []byte("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n" + jsonBody)
     hijackHTTPResponseEx(false, "http://target/api", []byte("GET /api"), jsonRsp, forward, drop)

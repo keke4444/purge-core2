@@ -1,11 +1,11 @@
 /*
-示例: [全局] mockHTTPRequest 全局 kill-switch 拦截
-关键词: 全局热加载, GlobalHotPatch, mockHTTPRequest, kill-switch, 黑名单域名, 本地响应替代
-适用场景: 全局拦截发往黑名单域名 (如真实生产/第三方付费接口) 的请求, 用本地 mock 响应替代, 防止误伤
-参考: yak-project-public 024 Mock 重塑无污染客户端测试; 009 全局热加载
+Example: [global] mockHTTPRequest - global kill-switch interception
+Keywords: global hot patch, GlobalHotPatch, mockHTTPRequest, kill-switch, blacklisted domains, local response substitution
+Scenario: globally intercept requests to blacklisted domains (real production or third-party paid APIs) and answer them with a local mock response, so nothing gets hurt by accident
+Reference: yak-project-public 024 Mock reshapes pollution-free client testing; 009 global hot patch
 
-签名: mockHTTPRequest(isHttps, url, req, mockResponse)
-  - 调用 mockResponse(rspString) 用本地响应替代, 原请求不出站; 不调用则正常出站
+Signature: mockHTTPRequest(isHttps, url, req, mockResponse)
+  - calling mockResponse(rspString) substitutes a local response and the request never egresses; not calling it lets the request out normally
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -30,7 +30,7 @@ mockHTTPRequest = func(isHttps, url, req, mockResponse) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global mock kill-switch self test")

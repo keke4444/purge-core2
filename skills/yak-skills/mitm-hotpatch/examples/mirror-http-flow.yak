@@ -1,17 +1,17 @@
 /*
-示例: [镜像] mirrorHTTPFlow 全量流量被动扫描
-关键词: mirrorHTTPFlow, MITM 热加载, 镜像流量, 被动扫描, 敏感信息, 仅观察
-适用场景: 对经过 MITM 的每一个请求响应做被动分析 (敏感信息泄露/统计), 镜像类只能观察不能改写
-参考: yak-project-public 031 (2025-10-17) MITM 热加载全流程解析 镜像类
+Example: [mirror] mirrorHTTPFlow - passive scanning of all traffic
+Keywords: mirrorHTTPFlow, MITM hot patch, mirrored traffic, passive scanning, sensitive information, observe only
+Scenario: passively analyse every request/response passing through MITM (sensitive-information leaks/statistics); mirror hooks can only observe, never rewrite
+Reference: yak-project-public 031 (2025-10-17) full walkthrough of the MITM hot patch, mirror family
 
-签名: mirrorHTTPFlow(isHttps, url, req, rsp, body)
-  - 每个完整请求响应都会触发 (含全部流量), 是最常用的被动观察入口
-  - 镜像类 hook (mirror 开头) 没有 forward/drop, 无法修改通信, 只做旁路分析
+Signature: mirrorHTTPFlow(isHttps, url, req, rsp, body)
+  - fires for every complete request/response pair (all traffic); the most used passive-observation entry
+  - mirror hooks (all starting with `mirror`) have no forward/drop, cannot modify the communication, and only do side-channel analysis
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-// 在响应体里被动扫描常见敏感信息泄露
-// 关键词: re.FindAll, 敏感信息正则, 被动扫描
+// passively scan response bodies for common sensitive-information leaks
+// keyword: re.FindAll, sensitive-information regexes, passive scanning
 LEAK_RULES = [
     {"name": "private-key", "re": `-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----`},
     {"name": "aws-akid", "re": `AKIA[0-9A-Z]{16}`},
@@ -35,7 +35,7 @@ mirrorHTTPFlow = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start mirror http flow passive scan self test")

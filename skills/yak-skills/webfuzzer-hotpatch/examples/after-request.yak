@@ -1,15 +1,15 @@
 /*
-示例: [Web Fuzzer] afterRequest 解密响应让 Fuzzer 看明文
-关键词: afterRequest, Web Fuzzer 热加载, AES-CBC 解密, Base64, 返回值提交, 前端加密对抗
-适用场景: 服务端响应 body 是 AES-CBC 密文, 用 afterRequest 在回显前解成明文, 让 Fuzzer 结果直接可读
-参考: yak-project-public 270 前端 AES 加密测试; 043 热加载函数
+Example: [Web Fuzzer] afterRequest - decrypt the response so the Fuzzer sees plaintext
+Keywords: afterRequest, Web Fuzzer hot patch, AES-CBC decryption, Base64, commit via return value, front-end crypto countermeasures
+Scenario: the server's response body is AES-CBC ciphertext; use afterRequest to decrypt it before display so the Fuzzer's results are directly readable
+Reference: yak-project-public 270 front-end AES encryption testing; 043 hot-patch functions
 
-签名: afterRequest(https, originReq, req, originRsp, rsp) -> 返回 rsp (返回值即最终响应)
-注意: Web Fuzzer 的 afterRequest 用返回值提交, 与 MITM 的 forward 不同
+Signature: afterRequest(https, originReq, req, originRsp, rsp) -> returns rsp (the return value is the final response)
+Note: the Web Fuzzer's afterRequest commits via the return value, unlike MITM's forward
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-// AES-128, key/iv 16 字节 (Base64 表示, 替换为实际值)
+// AES-128, key/iv 16 bytes (Base64 encoded; replace with the real values)
 AES_KEY = codec.DecodeBase64("MTIzNDU2Nzg5MDEyMzQ1Ng==")~
 AES_IV = codec.DecodeBase64("MTIzNDU2Nzg5MDEyMzQ1Ng==")~
 
@@ -30,7 +30,7 @@ afterRequest = func(https, originReq, req, originRsp, rsp) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start webfuzzer after request decrypt self test")
@@ -45,7 +45,7 @@ func runSelfTest() {
     log.info("decrypted rsp body: " + decBody)
     assert decBody == plainRspBody, "response decrypt mismatch"
 
-    // 非密文响应保持原样
+    // a non-ciphertext response stays untouched
     plainRsp := []byte("HTTP/1.1 200 OK\r\n\r\nnot-base64-@@@")
     out = afterRequest(true, []byte(mockReq), []byte(mockReq), plainRsp, plainRsp)
     assert string(poc.GetHTTPPacketBody(out)) == "not-base64-@@@", "non-cipher response should remain unchanged"

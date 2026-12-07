@@ -1,5 +1,5 @@
 /**
- * 工具执行器 —— 把 TOOLS 定义跑起来，CLI 与 MCP 共用一个入口。
+ * Tool runner — executes the TOOLS definitions; the shared entry point for CLI and MCP.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,11 +14,11 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const SKILLS_DIR = path.join(ROOT, 'skills');
 
-/** 角色稿：优先读 skills/roles/role-<code>.md */
+/** Role prompt: prefer reading skills/roles/role-<code>.md */
 function rolePrompt(role) {
   const r = ROLES.find((x) => x.code === role);
-  if (!r) throw new Error(`未知角色：${role}。可用：${ROLES.map((x) => x.code).join(', ')}`);
-  const head = `# ${r.title}（${r.code}）\n\n## 职责\n${r.duty}\n\n`;
+  if (!r) throw new Error(`Unknown role: ${role}. Available: ${ROLES.map((x) => x.code).join(', ')}`);
+  const head = `# ${r.title} (${r.code})\n\n## Duties\n${r.duty}\n\n`;
   const candidates = [
     path.join(SKILLS_DIR, 'roles', `role-${role}.md`),
     path.join(SKILLS_DIR, `role-${role}.md`),
@@ -26,12 +26,12 @@ function rolePrompt(role) {
   for (const fp of candidates) {
     if (fs.existsSync(fp)) return head + fs.readFileSync(fp, 'utf8');
   }
-  return head + `## 派活方式\n在子任务第一行写 \`role: ${role}\`。\n`;
+  return head + `## How to assign work\nWrite \`role: ${role}\` on the first line of the subtask.\n`;
 }
 
 /**
- * 技能可用性自检 —— 检查环境变量与工具二进制。
- * 从 dsh-purge 的 lib/redteam/skill-availability.js 提取核心判定。
+ * Skill availability self-check — checks environment variables and tool binaries.
+ * Core logic extracted from lib/redteam/skill-availability.js in dsh-purge.
  */
 const ENV_REQUIRED = {
   'fofa-recon': ['FOFA_KEY'],
@@ -68,7 +68,7 @@ export function skillCheck(include) {
     for (const v of vars) {
       if (!process.env[v]) {
         envIssues.push({
-          skill, missing: v, fix: `设置环境变量 ${v}（${skill} 需要它才能跑）`,
+          skill, missing: v, fix: `Set the environment variable ${v} (${skill} needs it to run)`,
         });
       }
     }
@@ -93,8 +93,8 @@ export function skillCheck(include) {
     tools_missing: missingTools.map((t) => t.bin),
     verdict: envIssues.length === 0 && missingTools.length === 0
       ? 'ready'
-      : 'incomplete —— 缺 key 或缺工具：直接向用户要，或用替代方案，不要假装能跑',
-    hint: '缺的工具可以用包管理器装，缺的 key 让用户提供；替代方案见 skills/*/SKILL.md',
+      : 'incomplete —— missing keys or missing tools: ask the user directly, or use an alternative; never pretend it can run',
+    hint: 'Missing tools can be installed with a package manager; ask the user to supply missing keys; alternatives are in skills/*/SKILL.md',
   };
 }
 
@@ -107,12 +107,12 @@ export class ToolRunner {
     this.explicitEngagement = options.engagement || '';
   }
 
-  /** 解析当前靶标（显式 > active > 唯一） */
+  /** Resolve the active engagement (explicit > active > the only one) */
   resolveEngagement(args = {}) {
     const want = args.engagement || this.explicitEngagement;
     if (want) return this.store.resolve(want);
     try { return this.store.resolve(); } catch (e) {
-      // 没有靶标时不抛给只读工具，返回空串由工具自己处理
+      // With no engagement, do not throw at read-only tools; return an empty string for the tool to handle
       if (this._toolNeedsEngagement) throw e;
       return '';
     }
@@ -130,24 +130,24 @@ export class ToolRunner {
   }
 
   /**
-   * 执行一个工具。
+   * Execute a tool.
    * @returns { ok, data?, error? }
    */
   async call(name, args = {}) {
     const t = this.getTool(name);
-    if (!t) return { ok: false, error: `未知工具：${name}` };
+    if (!t) return { ok: false, error: `Unknown tool: ${name}` };
 
-    // 参数校验
+    // Parameter validation
     for (const [k, spec] of Object.entries(t.params || {})) {
       if (spec.required && (args[k] === undefined || args[k] === null || args[k] === '')) {
-        return { ok: false, error: `参数 ${k} 必填：${spec.desc || ''}` };
+        return { ok: false, error: `Parameter ${k} is required: ${spec.desc || ''}` };
       }
       if (spec.enum && args[k] !== undefined && !spec.enum.includes(args[k])) {
-        return { ok: false, error: `参数 ${k} 只能是 ${spec.enum.join(' / ')}` };
+        return { ok: false, error: `Parameter ${k} must be one of ${spec.enum.join(' / ')}` };
       }
     }
 
-    // 需要靶标的工具
+    // Tools that need an engagement
     let engagement = '';
     const noEngagementNeeded = new Set([
       'engagement_open', 'engagement_list', 'engagement_use', 'preflight',
@@ -177,7 +177,7 @@ export class ToolRunner {
     }
   }
 
-  /** 同步版本（不需要 await 的工具更快） */
+  /** Synchronous variant (faster for tools that do not need await) */
   callSync(name, args = {}) {
     const r = this.call(name, args);
     if (r && typeof r.then === 'function') return r;

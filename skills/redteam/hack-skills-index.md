@@ -1,52 +1,52 @@
 ---
 name: hack-skills-index
 description: >-
-  103 个 AI 攻击 playbook 技能包的索引与加载指引（吸收自 yaklang/hack-skills，MIT）。
-  当任务涉及 Web/二进制/移动/内网/云/密码学的深度攻击手法时，先查本索引定位技能，再读对应 SKILL.md。
+  Index and loading guide for the 103-skill AI attack playbook pack (absorbed from yaklang/hack-skills, MIT).
+  When a task involves deep attack technique across web/binary/mobile/internal network/cloud/cryptography, consult this index to locate the skill, then read its SKILL.md.
 ---
 
-# hack-skills 索引：103 个深度攻击 playbook
+# hack-skills index: 103 deep-attack playbooks
 
-**来源**：[yaklang/hack-skills](https://github.com/yaklang/hack-skills)（MIT），定位是"只讲基础模型通常不会的招"——不覆盖 `<script>alert(1)</script>` 级别的入门内容，全部是场景化进阶打法。
+**Source**: [yaklang/hack-skills](https://github.com/yaklang/hack-skills) (MIT). Its charter is "only the moves a base model usually does not know" — no `<script>alert(1)</script>`-level beginner content, everything is scenario-based advanced play.
 
-**加载方式**：每个技能是独立目录，含 `SKILL.md`（主 playbook）+ 若干伴随文档（`SCENARIOS.md` 真实 CVE 场景 / `*_TRICKS.md` 进阶技巧）。按需读文件：
+**How to load**: each skill is its own directory with `SKILL.md` (the main playbook) plus companion docs (`SCENARIOS.md` real CVE scenarios / `*_TRICKS.md` advanced tricks). Read the files on demand:
 
 ```bash
-# 按关键词搜技能
-grep -rl "<关键词>" skills/hack-skills/*/SKILL.md | head
-# 读某个技能
-cat skills/hack-skills/<技能名>/SKILL.md
+# search skills by keyword
+grep -rl "<keyword>" skills/hack-skills/*/SKILL.md | head
+# read one skill
+cat skills/hack-skills/<skill-name>/SKILL.md
 ```
 
-**安装为宿主技能（可选）**：`cp -r skills/hack-skills/<技能名> ~/.dsh/skills/`，宿主重启后出现在 available_skills。
+**Install as a host skill (optional)**: `cp -r skills/hack-skills/<skill-name> ~/.dsh/skills/`; it appears in available_skills after the host restarts.
 
-## 分类索引
+## Index by category
 
-### P0 总路由（与我们现有技能互补对照）
-- `hack`（总入口）· `recon-for-sec` · `recon-and-methodology` · `attack-surface-mapping` · `api-sec` · `auth-sec` · `injection-checking`
+### P0 top-level routing (cross-reference against our own skills)
+- `hack` (main entry) · `recon-for-sec` · `recon-and-methodology` · `attack-surface-mapping` · `api-sec` · `auth-sec` · `injection-checking`
 
-### Web 漏洞深度
-`xss-cross-site-scripting`（+ADVANCED_XSS_TRICKS/mXSS/DOMPurify 绕过）· `sqli-sql-injection` · `nosql-injection` · `ssti-server-side-template-injection` · `xxe-xml-external-entity` · `ssrf-server-side-request-forgery` · `cmdi-command-injection` · `path-traversal-lfi` · `upload-insecure-files` · `deserialization-insecure` · `jndi-injection` · `expression-language-injection` · `xslt-injection` · `crlf-injection` · `open-redirect` · `clickjacking` · `csrf-cross-site-request-forgery` · `cors-cross-origin-misconfiguration` · `request-smuggling` · `http2-specific-attacks` · `web-cache-deception` · `websocket-security` · `graphql-and-hidden-parameters` · `dangling-markup-injection` · `prototype-pollution`(+advanced) · `type-juggling` · `csv-formula-injection` · `email-header-injection` · `http-host-header-attacks` · `http-parameter-pollution` · `race-condition` · `business-logic-vulnerabilities` / `business-logic-vuln` · `idor-broken-object-authorization` · `authbypass-authentication-flaws` · `file-access-vuln` · `insecure-source-code-management`
+### Web vulnerability depth
+`xss-cross-site-scripting` (+ADVANCED_XSS_TRICKS/mXSS/DOMPurify bypass) · `sqli-sql-injection` · `nosql-injection` · `ssti-server-side-template-injection` · `xxe-xml-external-entity` · `ssrf-server-side-request-forgery` · `cmdi-command-injection` · `path-traversal-lfi` · `upload-insecure-files` · `deserialization-insecure` · `jndi-injection` · `expression-language-injection` · `xslt-injection` · `crlf-injection` · `open-redirect` · `clickjacking` · `csrf-cross-site-request-forgery` · `cors-cross-origin-misconfiguration` · `request-smuggling` · `http2-specific-attacks` · `web-cache-deception` · `websocket-security` · `graphql-and-hidden-parameters` · `dangling-markup-injection` · `prototype-pollution`(+advanced) · `type-juggling` · `csv-formula-injection` · `email-header-injection` · `http-host-header-attacks` · `http-parameter-pollution` · `race-condition` · `business-logic-vulnerabilities` / `business-logic-vuln` · `idor-broken-object-authorization` · `authbypass-authentication-flaws` · `file-access-vuln` · `insecure-source-code-management`
 
-### 认证 / 令牌 / SSO
+### Authentication / tokens / SSO
 `jwt-oauth-token-attacks` · `api-auth-and-jwt-abuse` · `api-authorization-and-bola` · `oauth-oidc-misconfiguration` · `saml-sso-assertion-attacks` · `csp-bypass-advanced` · `subdomain-takeover` · `401-403-bypass-techniques` · `unauthorized-access-common-services`
 
-### 内网 / 横向 / AD
+### Internal network / lateral movement / AD
 `active-directory-kerberos-attacks` · `active-directory-acl-abuse` · `active-directory-certificate-services` · `ntlm-relay-coercion` · `linux-lateral-movement` · `windows-lateral-movement` · `tunneling-and-pivoting` · `network-protocol-attacks` · `dns-rebinding-attacks` · `kubernetes-pentesting` · `container-escape-techniques`
 
-### 提权 / 二进制 / 内核
+### Privilege escalation / binary / kernel
 `linux-privilege-escalation` · `windows-privilege-escalation` · `linux-security-bypass` · `macos-security-bypass` · `kernel-exploitation` · `heap-exploitation` · `stack-overflow-and-rop` · `format-string-exploitation` · `arbitrary-write-to-rce` · `binary-protection-bypass` · `sandbox-escape-techniques` · `browser-exploitation-v8` · `vm-and-bytecode-reverse` · `symbolic-execution-tools` · `anti-debugging-techniques` · `code-obfuscation-deobfuscation`
 
-### 移动端
+### Mobile
 `android-pentesting-tricks` · `ios-pentesting-tricks` · `mobile-ssl-pinning-bypass`
 
-### 密码学
+### Cryptography
 `hash-attack-techniques` · `rsa-attack-techniques` · `symmetric-cipher-attacks` · `classical-cipher-analysis` · `lattice-crypto-attacks` · `ghost-bits-cast-attack`
 
-### AI / 区块链 / 其它
+### AI / blockchain / other
 `llm-prompt-injection` · `ai-ml-security` · `smart-contract-vulnerabilities` · `defi-attack-patterns` · `waf-bypass-techniques` · `reverse-shell-techniques` · `api-recon-and-docs` · `dependency-confusion` · `traffic-analysis-pcap` · `memory-forensics-volatility` · `steganography-techniques`
 
-## 与本地技能的分工
-- 本地 `skills/redteam/*.md`（25 个）：**工具链操作**——ffuf/nuclei/fscan/chisel/冰蝎怎么跑、Kali 怎么调。
-- 本包 103 个：**攻击手法 playbook**——同一漏洞类别的进阶绕过、真实 CVE 场景、后利用。
-- 实战组合：先用 redteam 技能把面铺开 → 命中漏洞类别 → 查本包对应 playbook 深打。
+## Division of labour with local skills
+- Local `skills/redteam/*.md` (25 files): **toolchain operation** — how to run ffuf/nuclei/fscan/chisel/Behinder, how to drive Kali.
+- This pack's 103: **attack-technique playbooks** — advanced bypass inside one vulnerability class, real CVE scenarios, post-exploitation.
+- In practice: spread the surface with the redteam skills first → hit a vulnerability class → open the matching playbook here and go deep.

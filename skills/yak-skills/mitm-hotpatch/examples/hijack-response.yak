@@ -1,18 +1,18 @@
 /*
-示例: [响应劫持] hijackHTTPResponse 仅凭响应做改写
-关键词: hijackHTTPResponse, MITM 热加载, 响应改写, 安全响应头, forward, drop
-适用场景: 不需要请求上下文, 只想统一给响应补充/清理某些头或脱敏 body 时, 用不带 req 的简化版
-参考: yak-project-public 031 (2025-10-17) MITM 热加载全流程解析 请求响应劫持类
+Example: [response hijack] hijackHTTPResponse - rewrite from the response alone
+Keywords: hijackHTTPResponse, MITM hot patch, response rewrite, security response headers, forward, drop
+Scenario: when no request context is needed and the job is only to add/clean headers or mask the body uniformly, use the simplified version without req
+Reference: yak-project-public 031 (2025-10-17) full walkthrough of the MITM hot patch, request/response hijack family
 
-签名: hijackHTTPResponse(isHttps, url, rsp, forward, drop)
-  - 只拿到 rsp (无 req), 通过 forward(rsp) 放行改写后的响应
-  - 需要请求上下文时改用 hijackHTTPResponseEx(isHttps, url, req, rsp, forward, drop)
-  - 同一脚本里 hijackHTTPResponse 与 hijackHTTPResponseEx 只会生效其一, 优先 Ex
+Signature: hijackHTTPResponse(isHttps, url, rsp, forward, drop)
+  - only rsp is available (no req); release the rewritten response with forward(rsp)
+  - when request context is needed, switch to hijackHTTPResponseEx(isHttps, url, req, rsp, forward, drop)
+  - in one script only one of hijackHTTPResponse and hijackHTTPResponseEx takes effect; Ex wins
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-// 给响应补齐缺失的安全响应头, 并屏蔽暴露版本号的 Server 头
-// 关键词: poc.GetHTTPPacketHeader, poc.ReplaceHTTPPacketHeader
+// add missing security response headers and mask the Server header that leaks the version
+// keyword: poc.GetHTTPPacketHeader, poc.ReplaceHTTPPacketHeader
 SECURITY_HEADERS = [
     ["X-Frame-Options", "DENY"],
     ["X-Content-Type-Options", "nosniff"],
@@ -25,7 +25,7 @@ hardenResponse = func(rsp) {
             out = poc.ReplaceHTTPPacketHeader(out, pair[0], pair[1])
         }
     }
-    // 抹掉精确版本号, 仅保留产品名
+    // strip the exact version, keeping only the product name
     server = poc.GetHTTPPacketHeader(out, "Server")
     if server != "" && str.Contains(server, "/") {
         out = poc.ReplaceHTTPPacketHeader(out, "Server", str.SplitN(server, "/", 2)[0])
@@ -38,7 +38,7 @@ hijackHTTPResponse = func(isHttps, url, rsp, forward, drop) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start hijack response harden self test")

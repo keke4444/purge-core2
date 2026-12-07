@@ -1,47 +1,47 @@
 /*
-示例: 右键 codec 插件 + cli 参数(变种) - 让用户在表单里选"提取什么"
-关键词: codec 插件, cli 参数, History 右键, 下拉选择, cli.StringSlice, setSelectOption, db.SavePayload, db.YieldPayload
-适用场景: 在 codec-history-extract-paths 基础上加一个"提取项"下拉, 让用户自己选提取
-          Path / 参数名 / Cookie。codec 插件同样支持 cli 参数: 启用 History 右键时,
-          Yakit 会弹出参数表单(本例是个下拉框)让用户选择, 再把 flow id 作为 input 传进来。
-验证: yak codec-cli-extract-selector.yak                          # 自测三种提取模式
-      yak codec-cli-extract-selector.yak --real 1 --mode param    # 真实库: 提取参数名
-      yak codec-cli-extract-selector.yak --real 1 --mode cookie --save-dict
+Example: right-click codec plugin + cli arguments (variant) - let the user choose "what to extract" in a form
+Keywords: codec plugin, cli arguments, History right click, dropdown selection, cli.StringSlice, setSelectOption, db.SavePayload, db.YieldPayload
+Scenario: on top of codec-history-extract-paths, add an "extract" dropdown so the user picks Path / parameter names / Cookie themselves.
+          A codec plugin supports cli arguments too: when enabling the History right-click, Yakit pops the argument form (a dropdown in
+          this case) for the user to choose, then passes the flow id in as input.
+Verify: yak codec-cli-extract-selector.yak                          # self-test the three extraction modes
+        yak codec-cli-extract-selector.yak --real 1 --mode param    # real store: extract parameter names
+        yak codec-cli-extract-selector.yak --real 1 --mode cookie --save-dict
 
-契约要点(已核实):
-  - History 右键 codec 插件同时支持 input(=flow id) 与 cli 参数(params):
-    yakit 前端 onOpenFuzzerModal 同时携带 text=flow id 与 params(脚本里的 cli 定义),
-    带 params 时会先弹参数表单, 用户填完再执行 handle(input)。
-  - cli.StringSlice + setSelectOption + setMultipleSelect(false) => 单选下拉框。
+Contract points (verified):
+  - a History right-click codec plugin supports both input (=flow id) and cli arguments (params):
+    the yakit front end's onOpenFuzzerModal carries text=flow id and params (the script's cli definitions) together;
+    when params exist the argument form appears first, and handle(input) runs after the user fills it in.
+  - cli.StringSlice + setSelectOption + setMultipleSelect(false) => a single-select dropdown.
 
-涉及的 db "Yield" 接口:
-  - db.QueryHTTPFlowsByID / db.QueryHTTPFlowsByKeyword  (通道, 底层 yakit.YieldHTTPFlows)
-  - db.SavePayload / db.YieldPayload                    (把提取结果沉淀为可复用字典)
+db "Yield" APIs involved:
+  - db.QueryHTTPFlowsByID / db.QueryHTTPFlowsByKeyword  (channels; yakit.YieldHTTPFlows underneath)
+  - db.SavePayload / db.YieldPayload                    (settle the extracted result into a reusable dictionary)
 
-互链:
-  - 不带 cli 的基础版见同目录 codec-history-extract-paths.yak
-  - cli 参数体系见 skills/yakit-native-plugin/SKILL.md
+Cross links:
+  - the basic version without cli: codec-history-extract-paths.yak in this directory
+  - the cli argument system: skills/yakit-native-plugin/SKILL.md
 */
 
-// ---- 顶层 cli: 提取项下拉 + 是否落字典(Yakit 据此渲染参数表单) ----
-// 关键词: cli.StringSlice, setSelectOption, 单选下拉
+// ---- top-level cli: extraction dropdown + whether to store a dictionary (Yakit renders the argument form from this) ----
+// keyword: cli.StringSlice, setSelectOption, single-select dropdown
 MODE_SEL = cli.StringSlice("mode",
-    cli.setVerboseName("提取项"),
-    cli.setSelectOption("提取 Path", "path"),
-    cli.setSelectOption("提取 参数名", "param"),
-    cli.setSelectOption("提取 Cookie", "cookie"),
+    cli.setVerboseName("what to extract"),
+    cli.setSelectOption("extract Path", "path"),
+    cli.setSelectOption("extract param names", "param"),
+    cli.setSelectOption("extract Cookie", "cookie"),
     cli.setMultipleSelect(false),
     cli.setDefault("path"),
 )
-// 关键词: cli.Bool, 是否把结果落为 Payload 字典
-SAVE_DICT = cli.Bool("save-dict", cli.setVerboseName("结果落字典"))
+// keyword: cli.Bool, whether to store the result as a payload dictionary
+SAVE_DICT = cli.Bool("save-dict", cli.setVerboseName("store result as dictionary"))
 cli.check()
 
 MODE = "path"
 if len(MODE_SEL) > 0 { MODE = MODE_SEL[0] }
 
-// ---- 纯函数(可自测) ----
-// 关键词: flow id 解析
+// ---- pure functions (self-testable) ----
+// keyword: flow id parsing
 parseIds = func(input) {
     ids = []
     for part in str.Split(input, ",") {
@@ -54,13 +54,13 @@ parseIds = func(input) {
     return ids
 }
 
-// 关键词: host 提取
+// keyword: host extraction
 hostOf = func(rawURL) {
     rest = str.TrimPrefix(str.TrimPrefix(rawURL, "https://"), "http://")
     return str.SplitN(rest, "/", 2)[0]
 }
 
-// 关键词: path 归一化(去 query)
+// keyword: path normalization (query stripped)
 pathOf = func(rawURL) {
     rest = str.TrimPrefix(str.TrimPrefix(rawURL, "https://"), "http://")
     idx = str.Index(rest, "/")
@@ -68,7 +68,7 @@ pathOf = func(rawURL) {
     return str.SplitN(rest[idx:], "?", 2)[0]
 }
 
-// 关键词: 按模式提取, 去重; mode in {path, param, cookie}
+// keyword: extract by mode, deduplicated; mode in {path, param, cookie}
 // pairs: [{url, req([]byte)}]
 extractByMode = func(pairs, mode) {
     seen = {}
@@ -91,13 +91,13 @@ extractByMode = func(pairs, mode) {
     return out
 }
 
-// ---- 生产入口 ----
-// 关键词: handle, codec 插件入口, flow id + cli mode
+// ---- production entry ----
+// keyword: handle, codec plugin entry, flow id + cli mode
 handle = func(input) {
     ids = parseIds(input)
     if len(ids) == 0 { return "no valid flow id in input: " + input }
 
-    // flow id -> host(去重)
+    // flow id -> host (deduplicated)
     hostSeen = {}
     hosts = []
     for flow in db.QueryHTTPFlowsByID(ids...) {
@@ -106,7 +106,7 @@ handle = func(input) {
     }
     if len(hosts) == 0 { return "no flow found for ids: " + input }
 
-    // 逐 host 捞流量, 按用户选择的 mode 提取, 带进度条
+    // per host, pull the traffic and extract by the user's chosen mode, with a progress bar
     all = []
     total = len(hosts)
     done = 0
@@ -122,7 +122,7 @@ handle = func(input) {
     }
     yakit.SetProgress(1.0)
 
-    // 可选: 落为 Payload 字典(持久, 可在 Web Fuzzer/扫描器复用)
+    // optional: store as a payload dictionary (persisted, reusable from Web Fuzzer/scanner)
     if SAVE_DICT && len(all) > 0 {
         group = sprintf("extract-%s", MODE)
         db.SavePayload(group, all)~
@@ -133,8 +133,8 @@ handle = func(input) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
-默认验证 extractByMode 三种模式纯逻辑 + Payload 字典 roundtrip; --real <id> 跑真实链路
+========== self-test block (YAK_MAIN guard) ==========
+By default it verifies the pure logic of the three extractByMode modes plus a payload dictionary roundtrip; --real <id> runs the real chain
 */
 func runSelfTest() {
     log.info("start codec-cli-extract-selector self test")
@@ -150,24 +150,24 @@ func runSelfTest() {
         {"url": "https://shop.example.com/api/user/profile?id=7", "req": mkReq("/api/user/profile?id=7", "")},
     ]
 
-    // path: order/list 去重 -> 2
+    // path: order/list deduplicates -> 2
     paths = extractByMode(pairs, "path")
     assert len(paths) == 2, f"path mode -> 2, got ${len(paths)}"
     // param: page + id
     params = extractByMode(pairs, "param")
     assert "page" in params && "id" in params, "param mode collects page & id"
-    // cookie: 去重 -> 1
+    // cookie: deduplicated -> 1
     cookies = extractByMode(pairs, "cookie")
     assert len(cookies) == 1 && cookies[0] == "SESSION=abc", "cookie mode dedup -> SESSION=abc"
 
-    // Payload 字典 roundtrip: SavePayload -> YieldPayload
+    // payload dictionary roundtrip: SavePayload -> YieldPayload
     grp = "selftest-extract-" + str.RandStr(6)
     db.SavePayload(grp, paths)~
     back = []
     for p in db.YieldPayload(grp) { back = append(back, p) }
     log.info(sprintf("payload roundtrip: %v", back))
     assert len(back) == 2, f"yield should return 2 payloads, got ${len(back)}"
-    db.DeletePayloadByGroup(grp)   // 清理, 避免污染 profile 库
+    db.DeletePayloadByGroup(grp)   // clean up so the profile store is not polluted
 
     log.info("codec-cli-extract-selector self test passed")
 }

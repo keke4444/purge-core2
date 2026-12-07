@@ -1,17 +1,17 @@
 /*
-示例: [签名] beforeRequest 注入 timestamp + nonce + HMAC 签名
-关键词: beforeRequest, Web Fuzzer 热加载, 接口签名, HMAC-SHA256, timestamp, nonce, 防篡改
-适用场景: 接口要求每个请求带 X-Timestamp / X-Nonce / X-Sign 三件套, 否则 4xx; 用热加载在发包前自动计算并注入, 让 Fuzzer 正常 fuzz 业务参数
-参考: yak-project-public 009 (2026-03-18) 全局热加载自动接管签名流程; 043 热加载函数
+Example: [signature] beforeRequest - inject timestamp + nonce + HMAC signature
+Keywords: beforeRequest, Web Fuzzer hot patch, API signing, HMAC-SHA256, timestamp, nonce, tamper protection
+Scenario: the API requires every request to carry X-Timestamp / X-Nonce / X-Sign, otherwise it answers 4xx; compute and inject them with the hot patch before sending so the Fuzzer can fuzz business parameters normally
+Reference: yak-project-public 009 (2026-03-18) the global hot patch takes over the signing flow automatically; 043 hot-patch functions
 
-签名规则 (演示): sign = HMAC-SHA256(SECRET, method + "\n" + path + "\n" + timestamp + "\n" + nonce) 的 hex
+Signing rule (demo): sign = hex of HMAC-SHA256(SECRET, method + "\n" + path + "\n" + timestamp + "\n" + nonce)
 */
 
 // ===== HOT PATCH TEMPLATE START =====
 SIGN_SECRET = "demo-app-secret"
 
-// 从请求行提取 path (去掉 query)
-// 关键词: poc.GetHTTPRequestPath
+// extract the path from the request line (query stripped)
+// keyword: poc.GetHTTPRequestPath
 getPath = func(req) {
     p = poc.GetHTTPRequestPath(req)
     return str.SplitN(p, "?", 2)[0]
@@ -35,7 +35,7 @@ beforeRequest = func(https, originReq, req) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start sign hmac before request self test")
@@ -52,7 +52,7 @@ func runSelfTest() {
     assert nonce != "", "X-Nonce should be injected"
     assert sign != "", "X-Sign should be injected"
 
-    // 重新独立计算签名, 验证与注入值一致 (path 去掉 query)
+    // recompute the signature independently and confirm it matches the injected value (path without query)
     expect = computeSign("GET", "/api/user/info", ts, nonce)
     assert sign == expect, "sign should be reproducible and match"
 

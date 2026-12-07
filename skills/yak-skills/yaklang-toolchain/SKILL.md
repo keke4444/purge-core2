@@ -1,142 +1,146 @@
 ---
 name: yaklang-toolchain
 description: >-
-  Yaklang 工具链与插件验证指南。讲清如何用 yaklang 源码引擎 (go run common/yak/cmd/yak.go) 跑脚本，
-  以及四个热加载/codec 验证命令 (yak hotpatch-mitm / hotpatch-global / hotpatch-webfuzzer / codec-plugin)
-  如何用真实 gRPC 同款执行路径验证你写的 MITM / 全局 / Web Fuzzer 热加载与右键 codec 插件；还讲如何
-  借助 yaklang 仓库源码定位与调试 MITM 问题。当用户问"我写的插件怎么验证 / MITM 行为不对怎么调"时使用。
+  Yaklang toolchain and plugin verification guide. Explains how to run scripts with the yaklang source engine
+  (go run common/yak/cmd/yak.go) and how the four hot-patch/codec verification commands
+  (yak hotpatch-mitm / hotpatch-global / hotpatch-webfuzzer / codec-plugin) exercise the MITM / global /
+  Web Fuzzer hot patches and right-click codec plugins you wrote along the real gRPC execution path; it also
+  covers locating and debugging MITM problems with the yaklang repository source. Use when the user asks
+  "how do I verify the plugin I wrote / how do I debug wrong MITM behaviour".
 ---
 
-# SKILL: Yaklang 工具链与插件验证
+# SKILL: Yaklang toolchain and plugin verification
 
-> AI LOAD INSTRUCTION: 写完一个热加载或 codec 插件后，最大的问题是"怎么确认它真的对"。本页给出
-> 两种验证路径：1) `YAK_MAIN` 自测块（逻辑自证）；2) 四个 `yak` 验证命令，用与 Yakit UI **同款的
-> gRPC 执行路径** 把脚本跑在真实的请求/响应上、打印改写证据。还讲如何用 yaklang 仓库源码反查 Hook
-> 契约、调试 MITM。命令需要用 yaklang 仓库构建的引擎（见下）。
+> AI LOAD INSTRUCTION: after writing a hot patch or a codec plugin, the big question is "how do I confirm it
+> actually behaves correctly". This page gives two verification routes: 1) the `YAK_MAIN` self-test block
+> (the logic proves itself); 2) four `yak` verification commands that run the script against real
+> requests/responses along **the same gRPC execution path as the Yakit UI** and print the rewrite evidence.
+> It also covers reverse-looking-up hook contracts in the yaklang source and debugging MITM. The commands
+> need an engine built from the yaklang repository (see below).
 
-## 0. 相关路由
+## 0. Related routes
 
-- 总入口：[yak](../yak/SKILL.md)
-- 三类热加载写法：[mitm-hotpatch](../mitm-hotpatch/SKILL.md) / [webfuzzer-hotpatch](../webfuzzer-hotpatch/SKILL.md) / [global-hotpatch](../global-hotpatch/SKILL.md)
-- 右键 codec 插件编程：[yakit-rightclick-plugin](../yakit-rightclick-plugin/SKILL.md)
-- 历史数据提取扫描：[yakit-data-extract-plugin](../yakit-data-extract-plugin/SKILL.md)
+- Entry point: [yak](../yak/SKILL.md)
+- The three hot-patch styles: [mitm-hotpatch](../mitm-hotpatch/SKILL.md) / [webfuzzer-hotpatch](../webfuzzer-hotpatch/SKILL.md) / [global-hotpatch](../global-hotpatch/SKILL.md)
+- Right-click codec plugin programming: [yakit-rightclick-plugin](../yakit-rightclick-plugin/SKILL.md)
+- History data extraction and scanning: [yakit-data-extract-plugin](../yakit-data-extract-plugin/SKILL.md)
 
-## 1. 用源码引擎跑脚本（go run 工作流）
+## 1. Run scripts with the source engine (the go run workflow)
 
 ```bash
 cd /Users/v1ll4n/Projects/yaklang
-# 跑任意 .yak（拿到最新引擎能力）
+# run any .yak (with the newest engine capabilities)
 go run common/yak/cmd/yak.go path/to/script.yak
 
-# 构建一次复用更快
+# build once and reuse; much faster
 go build -o /tmp/yak ./common/yak/cmd/yak.go
 /tmp/yak path/to/script.yak
 ```
 
-合格标准：10 秒内完成、所有 `assert` 通过、`log` 全英文、出现 `... self test passed`。
+Pass criteria: finishes within 10 seconds, every `assert` passes, `log` entirely in English, `... self test passed` printed.
 
-## 2. 四个验证命令（与 Yakit gRPC 同款执行路径）
+## 2. The four verification commands (same execution path as Yakit gRPC)
 
-这些命令把脚本喂进引擎里**真正使用的同一套 Hook 执行链**（`MixPluginCaller` / `MutateHookCaller` /
-codec `handle`），而不是另写一套模拟，所以"命令跑通 == Yakit 里也能跑通"。
+These commands feed the script into **the same hook execution chain the engine really uses** (`MixPluginCaller` / `MutateHookCaller` /
+codec `handle`) rather than a separate simulation, so "the command passes == it also passes inside Yakit".
 
-| 命令 | 验证对象 | 底层路径 |
+| Command | What it verifies | Underlying path |
 | --- | --- | --- |
-| `yak hotpatch-mitm` | MITM 热加载 | `NewMixPluginCaller().LoadHotPatch` + `CallHijackRequest/ResponseEx` + `Mirror` + `HijackSaveHTTPFlow` |
-| `yak hotpatch-global` | 全局热加载 | 同上，外加 `CallBeforeRequest/AfterRequest`（全局管线顺序） |
-| `yak hotpatch-webfuzzer` | Web Fuzzer 热加载 | `MutateHookCaller` 返回的 `beforeRequest/afterRequest/mirrorFlow/retryHandler/customFailureChecker` + `{{yak(...)}}` fuzztag |
-| `yak codec-plugin` | 右键 codec 插件 | 执行脚本并调用 `handle(input)` |
+| `yak hotpatch-mitm` | MITM hot patch | `NewMixPluginCaller().LoadHotPatch` + `CallHijackRequest/ResponseEx` + `Mirror` + `HijackSaveHTTPFlow` |
+| `yak hotpatch-global` | global hot patch | as above, plus `CallBeforeRequest/AfterRequest` (global pipeline order) |
+| `yak hotpatch-webfuzzer` | Web Fuzzer hot patch | the `beforeRequest/afterRequest/mirrorFlow/retryHandler/customFailureChecker` returned by `MutateHookCaller` + the `{{yak(...)}}` fuzztag |
+| `yak codec-plugin` | right-click codec plugin | runs the script and calls `handle(input)` |
 
 ### 2.1 hotpatch-mitm / hotpatch-global
 
 ```bash
-# 准备一个原始请求文件
+# prepare a raw request file
 printf 'POST /api/order/create HTTP/1.1\r\nHost: shop.example.com\r\nContent-Type: application/json\r\n\r\n{"amount":100,"product_id":42}' > /tmp/req.txt
 
 yak hotpatch-mitm --script skills/mitm-hotpatch/examples/hijack-request.yak --request /tmp/req.txt
 ```
 
-输出会打印 原始请求 / 改写后请求 / drop 状态 / 入库 tag 等证据。带响应验证响应劫持：
+The output prints evidence such as the original request / rewritten request / drop state / recorded tag. Add a response to verify response hijacking:
 
 ```bash
 yak hotpatch-mitm --script x.yak --request /tmp/req.txt --response /tmp/rsp.txt [--https] [--url URL]
 ```
 
-`hotpatch-global` 参数相同，额外驱动 `beforeRequest`/`afterRequest`，适合验证全站透明加解密类脚本。
+`hotpatch-global` takes the same arguments and additionally drives `beforeRequest`/`afterRequest`, which suits verifying site-wide transparent encryption scripts.
 
 ### 2.2 hotpatch-webfuzzer
 
 ```bash
-# 验证 beforeRequest/afterRequest/retryHandler/customFailureChecker
+# verify beforeRequest/afterRequest/retryHandler/customFailureChecker
 yak hotpatch-webfuzzer --script x.yak --request /tmp/req.txt --response /tmp/rsp.txt
 
-# 验证脚本里定义的 {{yak(...)}} fuzztag
+# verify a {{yak(...)}} fuzztag defined in the script
 yak hotpatch-webfuzzer --script skills/webfuzzer-hotpatch/examples/fuzztag-handle.yak \
     --request /tmp/req.txt --fuzztag '{{yak(hash|md5,hello)}}'
 # -> rendered-fuzztag: [5d41402abc4b2a76b9719d911017c592]
 ```
 
-### 2.3 codec-plugin（右键 codec）
+### 2.3 codec-plugin (right-click codec)
 
 ```bash
 yak codec-plugin --script skills/yaklang-toolchain/examples/codec-rot13.yak --input "Hello, Yak!"
 # -> output (len=11): Uryyb, Lnx!
 
-# 也支持从文件读 input
+# reading the input from a file works too
 yak codec-plugin --script x.yak --input-file /tmp/payload.bin
 ```
 
-示例：[examples/codec-rot13.yak](examples/codec-rot13.yak)；右键 codec 插件的编程与使用见
-[yakit-rightclick-plugin](../yakit-rightclick-plugin/SKILL.md)。
+Example: [examples/codec-rot13.yak](examples/codec-rot13.yak); for programming and using a right-click codec plugin see
+[yakit-rightclick-plugin](../yakit-rightclick-plugin/SKILL.md).
 
-## 3. 用 yaklang 仓库调试 MITM 问题
+## 3. Debug MITM problems with the yaklang repository
 
-当 Hook 行为和预期不符、或不确定某个 Hook 的签名/语义时，直接查源码是最快的：
+When a hook behaves differently from what you expect, or you are unsure of a hook's signature/semantics, reading the source is fastest:
 
 ```bash
 cd /Users/v1ll4n/Projects/yaklang
 
-# 1) 查 Hook 签名与调用方式（MITM/全局都在这里）
+# 1) look up hook signatures and how they are called (MITM/global both live here)
 grep -n "CallHijackRequest\|CallHijackResponseEx\|hijackSaveHTTPFlow\|MirrorHTTPFlow" \
     common/yak/hook_mixed_plugin_caller.go
 
-# 2) 查 Web Fuzzer 的 6 个 hook 闭包定义
+# 2) look up the six Web Fuzzer hook closure definitions
 grep -n "beforeRequest\|afterRequest\|retryHandler\|customFailureChecker" \
     common/yak/script_engine_for_fuzz.go
 
-# 3) 找现成测试用例当样例
+# 3) find an existing test case to use as a sample
 grep -rn "LoadHotPatch\|hijackHTTPRequest" --include="*_test.go" common/
 ```
 
-调试要点：
+Debugging notes:
 
-- MITM 劫持类 Hook 的 `forward`/`drop` 在引擎侧是 `func() interface{}`，由 `constClujore`
-  包装（见 `common/yakgrpc/grpc_mitm.go`）；脚本里 `forward(pkt)` 即写回改写包，`drop()` 即丢弃。
-- `IsPassed(url)` 会按过滤器决定是否触发 Hook，默认（无过滤器）放行。
-- 在脚本里用 `desc(obj)` 打印对象方法/字段，确认 `flow.AddTag` / `flow.Red()` 等是否存在。
-- 复现问题：把出问题的请求存成文件，用 `yak hotpatch-mitm --script ... --request ...` 单步看改写证据，
-  比在 UI 里反复点更快。
+- On the engine side, MITM hijack hooks' `forward`/`drop` are `func() interface{}` wrapped by `constClujore`
+  (see `common/yakgrpc/grpc_mitm.go`); in a script `forward(pkt)` writes the rewritten packet back and `drop()` discards it.
+- `IsPassed(url)` decides whether the hook fires according to the filter; by default (no filter) it passes.
+- Use `desc(obj)` in the script to print an object's methods/fields and confirm `flow.AddTag` / `flow.Red()` and friends exist.
+- Reproducing a problem: save the offending request to a file and watch the rewrite evidence step by step with
+  `yak hotpatch-mitm --script ... --request ...` — far faster than clicking around in the UI.
 
-## 4. 如何验证你写的插件（推荐闭环）
+## 4. How to verify the plugin you wrote (recommended loop)
 
 ```mermaid
 flowchart LR
-    W[写 hook + YAK_MAIN 自测] --> S[yak file.yak 自测过]
-    S --> C[yak hotpatch-* 命令跑真实请求]
-    C --> E[stdout 证据符合预期]
-    E --> P[粘回 Yakit 使用]
+    W[write hook + YAK_MAIN self-test] --> S[yak file.yak self-test passes]
+    S --> C[run yak hotpatch-* against real requests]
+    C --> E[stdout evidence matches expectations]
+    E --> P[paste back into Yakit]
 ```
 
-1. 先写 `if YAK_MAIN { runSelfTest() }`，`yak file.yak` 让逻辑自证。
-2. 用对应的 `yak hotpatch-*` / `codec-plugin` 命令喂真实请求/响应，核对 stdout 证据。
-3. 证据无误后把脚本粘回 Yakit——`YAK_MAIN=false`，自测块不执行，安全。
+1. Write `if YAK_MAIN { runSelfTest() }` first and let `yak file.yak` prove the logic.
+2. Feed real requests/responses through the matching `yak hotpatch-*` / `codec-plugin` command and check the stdout evidence.
+3. Once the evidence is right, paste the script back into Yakit — `YAK_MAIN=false`, the self-test block does not run, safe.
 
-> 批量验证整库脚本并把证据落地，见 `yak-skills/scripts/validate-skills.yak`；用 `mitm` 模块起
-> 真实代理链路的补充证据，见 `yak-skills/scripts/mitm-live-demo.yak`。
+> To batch-verify every script in the library and land the evidence, see `yak-skills/scripts/validate-skills.yak`; for
+> supplementary evidence on a real proxy chain with the `mitm` module, see `yak-skills/scripts/mitm-live-demo.yak`.
 
-## 5. 命令实现位置（贡献/排错用）
+## 5. Where the commands live (for contributing/troubleshooting)
 
-- 命令定义：`yaklang/common/yak/cmd/yakcmds/hotpatch.go`（导出 `HotPatchValidatorCommands`）。
-- 注册点：`yaklang/common/yak/cmd/yak.go`（`cliGroup("Hot Patch Validators", ...)`）。
-- 单元测试：`yaklang/common/yak/cmd/yakcmds/hotpatch_test.go`
-  （`go test ./common/yak/cmd/yakcmds/ -run 'HotPatch|Codec'`）。
+- Command definitions: `yaklang/common/yak/cmd/yakcmds/hotpatch.go` (exports `HotPatchValidatorCommands`).
+- Registration point: `yaklang/common/yak/cmd/yak.go` (`cliGroup("Hot Patch Validators", ...)`).
+- Unit tests: `yaklang/common/yak/cmd/yakcmds/hotpatch_test.go`
+  (`go test ./common/yak/cmd/yakcmds/ -run 'HotPatch|Codec'`).

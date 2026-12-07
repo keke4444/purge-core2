@@ -1,21 +1,21 @@
 /*
-示例: [镜像] mirrorNewWebsitePathParams 新参数组合发现
-关键词: mirrorNewWebsitePathParams, MITM 热加载, 参数组合去重, 端点发现, Fuzz 入口, 仅观察
-适用场景: 每个 "路径 + 参数名集合" 的新结构只触发一次, 用于发现可 Fuzz 的端点, 自动喂给 Web Fuzzer
-参考: yak-project-public 031 (2025-10-17) MITM 热加载全流程解析 镜像类
+Example: [mirror] mirrorNewWebsitePathParams - new parameter combination discovery
+Keywords: mirrorNewWebsitePathParams, MITM hot patch, parameter-combination dedup, endpoint discovery, fuzz entry, observe only
+Scenario: fires once per new "path + parameter-name set" structure, for finding fuzzable endpoints to feed straight into Web Fuzzer
+Reference: yak-project-public 031 (2025-10-17) full walkthrough of the MITM hot patch, mirror family
 
-签名: mirrorNewWebsitePathParams(isHttps, url, req, rsp, body)
-  - 引擎按 "host + path + 参数名集合(结构去重)" 回调, 值不同但参数名相同视为同一结构
-  - 镜像类, 只观察不改写
+Signature: mirrorNewWebsitePathParams(isHttps, url, req, rsp, body)
+  - the engine calls back by "host + path + parameter-name set (structural dedup)"; different values with the same names count as one structure
+  - mirror family: observe only, never rewrite
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-// 收集每个端点的参数名结构, 用于后续 Fuzz 选靶
-// 关键词: poc.GetAllHTTPRequestQueryParams, 参数名集合, 结构去重
+// collect each endpoint's parameter-name structure for later fuzz target selection
+// keyword: poc.GetAllHTTPRequestQueryParams, parameter-name set, structural dedup
 ENDPOINTS = []
 
-// 参数名集合排序, 保证结构指纹与参数书写顺序无关
-// 关键词: sort.SliceStable 需要 (slice, less), 这里用简单冒泡保持示例自洽
+// sort the parameter-name set so the structural fingerprint is independent of the order the parameters were written in
+// keyword: sort.SliceStable needs (slice, less); a simple bubble sort keeps this example self-contained
 sortNames = func(names) {
     out = names
     for i := 0; i < len(out); i++ {
@@ -30,7 +30,7 @@ sortNames = func(names) {
     return out
 }
 
-// 提取 host+path 与排序后的参数名集合, 拼成结构指纹
+// extract host+path and the sorted parameter-name set into a structural fingerprint
 structFingerprint = func(url) {
     rest = str.TrimPrefix(str.TrimPrefix(url, "https://"), "http://")
     parts = str.SplitN(rest, "?", 2)
@@ -52,7 +52,7 @@ mirrorNewWebsitePathParams = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start mirror new website path params self test")
@@ -65,7 +65,7 @@ func runSelfTest() {
 
     log.info(sprintf("endpoints: %v", ENDPOINTS))
     assert len(ENDPOINTS) == 2, "should record 2 endpoint structures"
-    // 参数名集合排序后稳定, 与 query 值无关
+    // the parameter-name set is stable after sorting and independent of the query values
     assert ENDPOINTS[0] == "target.local/search?{page,q}", "search struct should use sorted param names"
     assert ENDPOINTS[1] == "target.local/item?{id}", "item struct should capture id param"
 

@@ -1,14 +1,14 @@
 /*
-示例: 右键 codec 插件 - JWT 一键解码 (header + payload)
-关键词: codec 插件, handle, 右键菜单, JWT, Base64Url, 渗透常用
-适用场景: 抓到一个 JWT, 选中后右键 -> 插件扩展 -> 本插件, 直接看到 header 和 payload 明文 JSON
-验证: yak codec-plugin --script codec-jwt-decode.yak --input "eyJ...header.eyJ...payload.sig"
+Example: right-click codec plugin - decode a JWT in one click (header + payload)
+Keywords: codec plugin, handle, right-click menu, JWT, Base64Url, pentest staple
+Scenario: capture a JWT, select it, right click -> plugin extensions -> this plugin, and see the header and payload plaintext JSON directly
+Verify: yak codec-plugin --script codec-jwt-decode.yak --input "eyJ...header.eyJ...payload.sig"
 
-契约: handle(input) 返回字符串, 即右键执行后展示在 "Codec结果" 里的内容
+Contract: handle(input) returns a string, which is what the right-click shows in "Codec results"
 */
 
-// 解码 JWT 的一段 (base64url), 失败则原样返回, 保证 handle 不抛错
-// 关键词: codec.DecodeBase64Url, 容错
+// decode one JWT segment (base64url); return it unchanged on failure so handle never throws
+// keyword: codec.DecodeBase64Url, fault tolerance
 decodeSegment = func(seg) {
     raw, err = codec.DecodeBase64Url(seg)
     if err != nil {
@@ -17,8 +17,8 @@ decodeSegment = func(seg) {
     return string(raw)
 }
 
-// codec 插件入口
-// 关键词: handle, JWT 三段拆解
+// codec plugin entry
+// keyword: handle, splitting the three JWT parts
 handle = func(input) {
     token = str.TrimSpace(input)
     parts = str.Split(token, ".")
@@ -31,12 +31,12 @@ handle = func(input) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start codec jwt decode self test")
 
-    // 构造一个 JWT: header={"alg":"HS256","typ":"JWT"} payload={"sub":"1","name":"admin"}
+    // build a JWT: header={"alg":"HS256","typ":"JWT"} payload={"sub":"1","name":"admin"}
     header = codec.EncodeBase64Url(`{"alg":"HS256","typ":"JWT"}`)
     payload = codec.EncodeBase64Url(`{"sub":"1","name":"admin"}`)
     jwt = header + "." + payload + ".fakesignature"
@@ -46,7 +46,7 @@ func runSelfTest() {
     assert str.Contains(out, `"alg":"HS256"`), "header should be decoded"
     assert str.Contains(out, `"name":"admin"`), "payload should be decoded"
 
-    // 非 JWT 输入有友好提示
+    // non-JWT input gets a friendly message
     bad = handle("just-a-string")
     assert str.Contains(bad, "not a valid JWT"), "invalid jwt should be reported"
 

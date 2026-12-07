@@ -299,7 +299,7 @@ Attack: Skip step 2 entirely
 
 ---
 
-## 10. Privacy Compliance & Real-Name Authentication Cases / 隐私合规与实名认证场景
+## 10. Privacy Compliance & Real-Name Authentication Cases
 
 These four scenarios are the highest-frequency real-world cases in instructor-led classes — they are the kind that show up in compliance audits AND in bug-bounty programs because they straddle data-protection law and identity hijacking.
 
@@ -311,7 +311,7 @@ Anti-addiction or KYC systems often allow re-editing identity info **only when**
 1. Submit real-name auth with INTENTIONALLY wrong cardNumber:
    POST /auth/realname  
    {
-     "realName": "测试",
+     "realName": "test",
      "cardNumber": "...6012",   ← wrong on purpose
      "frontImage": "<base64>",
      "backImage":  "<base64>"
@@ -319,7 +319,7 @@ Anti-addiction or KYC systems often allow re-editing identity info **only when**
 
 2. Server response (the surprising part):
    {"msg": "success", "code": 200, "data": null, "ok": true}
-   ← server stores it as "submitted/审核中", but business logic treats this as "rejected"
+   ← server stores it as "submitted/under review", but business logic treats this as "rejected"
 
 3. UI now offers an Edit button → resubmit again with another (target) identity
    → real-name binding switches WITHOUT triggering the "permanent lock" branch
@@ -377,17 +377,17 @@ GET /api/user/profile
   "address": "..."
 }
 ```
-Verify: search every single response for the keys `password`, `passwd`, `salt`, `id_card`, `idcard`, `身份证`, `cardNumber`, `bankCard`, `email`, `phone`, `mobile`. If any user-related response contains them — that's a P1 finding by itself.
+Verify: search every single response for the keys `password`, `passwd`, `salt`, `id_card`, `idcard`, `id_number`, `cardNumber`, `bankCard`, `email`, `phone`, `mobile`. If any user-related response contains them — that's a P1 finding by itself.
 
-**Compliance impact**: 网安法 §38, GDPR Art. 5(1)(c) "data minimisation".
+**Compliance impact**: data-protection statutes §38, GDPR Art. 5(1)(c) "data minimisation".
 
 ---
 
-## 11. Payment Vulnerability Cases / 支付逻辑漏洞实战场景
+## 11. Payment Vulnerability Cases
 
-### 11.1 0元购 via `prizeIdList` Removal — Activity Registration
+### 11.1 Zero-cost purchase via `prizeIdList` Removal — Activity Registration
 
-**Target**: Keep app "命中注定 520 | 小天使主题线上跑" event registration (paid prizes).
+**Target**: Keep app "Destined 520 | Little Angel theme online run" event registration (paid prizes).
 
 ```http
 POST /activity/register
@@ -404,14 +404,14 @@ POST /activity/register
   "activityId": "...",
   "userId": "..."
 }
-→ {"ok": true, "payType": "free"}      ← ✅ 0 元报名成功，仍然生效
+→ {"ok": true, "payType": "free"}      ← ✅ registration succeeded at ¥0, still honoured
 ```
 
 **Reproduce**: Burp intercept the registration request, delete the entire `prizeIdList` key, forward.
 
 **Root cause**: server treats "no paid prize listed" as "no payment required", but the activity DB record still grants the event seat.
 
-### 11.2 0元购 via Decimal Quantity — Shopping Cart
+### 11.2 Zero-cost purchase via Decimal Quantity — Shopping Cart
 
 **Target**: B2C e-commerce (laptop ¥500).
 
@@ -429,7 +429,7 @@ PUT /cart/update
 POST /order/place
 {"items": [{"FoodNum": 0.01, "foodId": 88}]}
 
-# 长鱼汤 ¥68 → 应付 ¥0.68
+# long-fish soup ¥68 → payable ¥0.68
 # orderId: 2206100122496404, payStatus: 1
 ```
 
@@ -473,7 +473,7 @@ POST /order/submit
 Companion bug — client trusts a server response field:
 ```http
 # Real server response:
-{"error_msg":"旧密码错误","error_code":99999,"success":false}
+{"error_msg":"old password incorrect","error_code":99999,"success":false}
 # Modified by Burp on the way back to the browser:
 {"success": true, "error_code": 1}
 ```
@@ -498,18 +498,18 @@ Already covered in [SKILL.md §2 Multi-Device Concurrent VIP Subscription](./SKI
 
 ```text
 1. Login same account on 3 devices (or 3 browser sessions in incognito)
-2. On each, walk through to the "支付" sheet but DO NOT click pay yet
-3. On device 1, complete payment → wallet/VIP +1 month at 优惠价
-4. Within 30s, complete payment on device 2 → +1 month at 优惠价 again (服务端没锁)
+2. On each, walk through to the "payment" sheet but DO NOT click pay yet
+3. On device 1, complete payment → wallet/VIP +1 month at the discount price
+4. Within 30s, complete payment on device 2 → +1 month at the discount price again (the server never locked)
 5. Repeat on device 3
 → One discount = N months VIP
 ```
 
-Same trick on "补差价升级会员" (上级 VIP from monthly to yearly while the system thinks each top-up is the first).
+Same trick on "pay-the-difference VIP upgrade" (upgrade VIP from monthly to yearly while the system thinks each top-up is the first).
 
 ---
 
-## 12. Registration / Captcha Real-World Cases / 注册与验证码实战场景
+## 12. Registration / Captcha Real-World Cases
 
 ### 12.1 Captcha Not Bound to Phone Number — Account Hijack via Registration
 
@@ -557,7 +557,7 @@ When the basic flow `POST /sendCode {"phone": "..."}` is rate-limited, real-worl
 ```http
 GET /tcode.html?phoneNumber=18888888887
 HTTP/1.1 200 OK
-{"msg": "操作成功", "randm": 9759, "code": 0}
+{"msg": "operation succeeded", "randm": 9759, "code": 0}
                     ^^^^^^
                     actual SMS code
 ```
@@ -584,7 +584,7 @@ Render context matters — verify it triggers in profile page / comment area / a
 
 ---
 
-## 13. Password Recovery Real-World Cases / 找回密码实战场景
+## 13. Password Recovery Real-World Cases
 
 ### 13.1 `auth = md5(rand())` on Windows PHP — Full Enumeration
 

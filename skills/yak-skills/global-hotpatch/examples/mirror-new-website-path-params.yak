@@ -1,10 +1,10 @@
 /*
-示例: [全局] mirrorNewWebsitePathParams 全站可 Fuzz 端点清单
-关键词: 全局热加载, GlobalHotPatch, mirrorNewWebsitePathParams, 参数组合, 端点发现, 仅观察
-适用场景: 全局收集所有带参数的端点结构 (按参数名集合去重), 形成统一的可 Fuzz 端点清单
-参考: yak-project-public 009 全局热加载
+Example: [global] mirrorNewWebsitePathParams - site-wide fuzzable endpoint inventory
+Keywords: global hot patch, GlobalHotPatch, mirrorNewWebsitePathParams, parameter combinations, endpoint discovery, observe only
+Scenario: globally collect every endpoint structure that carries parameters (deduplicated by the set of parameter names) into a unified fuzzable endpoint inventory
+Reference: yak-project-public 009 global hot patch
 
-签名: mirrorNewWebsitePathParams(isHttps, url, req, rsp, body) (镜像类无 forward/drop)
+Signature: mirrorNewWebsitePathParams(isHttps, url, req, rsp, body) (mirror hooks have no forward/drop)
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -25,7 +25,7 @@ mirrorNewWebsitePathParams = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global mirror new website path params self test")

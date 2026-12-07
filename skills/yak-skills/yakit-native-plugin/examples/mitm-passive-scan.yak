@@ -1,22 +1,23 @@
 /*
-示例: Yakit MITM 原生插件 - 被动扫描复杂内容(敏感信息泄露)
-关键词: mitm 原生插件, 被动扫描, mirrorNewWebsitePathParams, risk.NewRisk, 敏感信息泄露
-适用场景: 把插件类型设为 mitm 并启用后, 浏览器经过代理的每个新参数组合的响应都会被
-          自动喂给本插件做被动扫描。这里检测响应体里的手机号/身份证/JWT/AKSK 等敏感信息,
-          命中即产出一条 risk(漏洞/风险), 在 Yakit 风险与漏洞面板可见。
-验证: yak mitm-passive-scan.yak   (自测只校验纯扫描函数, 不写库)
+Example: Yakit MITM native plugin - passively scan complex content (sensitive-information leaks)
+Keywords: mitm native plugin, passive scanning, mirrorNewWebsitePathParams, risk.NewRisk, sensitive-information leak
+Scenario: with the plugin type set to mitm and enabled, the response for every new parameter combination passing through the
+          proxy from the browser is fed automatically to this plugin for passive scanning. Here it looks for phone numbers/ID
+          numbers/JWT/AKSK and similar sensitive content in response bodies, and raises one risk (vulnerability/risk) per hit,
+          visible in Yakit's Risks and vulnerabilities panel.
+Verify: yak mitm-passive-scan.yak   (the self-test only checks the pure scanning function and writes nothing to the store)
 
-为什么用 mirrorNewWebsitePathParams:
-  - 它按"路径+参数结构"去重, 同一接口反复访问只触发一次, 适合被动扫描省算力。
-  - mirror 系列是只读观察 hook, 不影响流量转发, 天然适合"边代理边扫"。
+Why mirrorNewWebsitePathParams:
+  - it deduplicates by "path + parameter structure", so one interface visited repeatedly fires once — good for passive scanning with low CPU cost.
+  - the mirror family are read-only observation hooks that do not affect forwarding, which naturally suits "scan while proxying".
 
-互链:
-  - MITM 全部 hook 与去重语义见 skills/mitm-hotpatch/SKILL.md
-  - 原生插件与热加载的区别见 skills/yakit-native-plugin/SKILL.md
+Cross links:
+  - every MITM hook and the dedup semantics: skills/mitm-hotpatch/SKILL.md
+  - native plugins vs hot patches: skills/yakit-native-plugin/SKILL.md
 */
 
-// 敏感信息规则表(只读常量, 加载时定义一次; 切勿在并发 hook 内修改全局)
-// 关键词: 敏感信息规则, 正则
+// sensitive-information rule table (read-only constant, defined once at load; never modify globals inside a concurrent hook)
+// keyword: sensitive-information rules, regexes
 SENSITIVE_RULES = [
     {"type": "phone", "pattern": `1[3-9]\d{9}`},
     {"type": "id-card", "pattern": `\d{17}[\dXx]`},
@@ -24,8 +25,8 @@ SENSITIVE_RULES = [
     {"type": "aksk", "pattern": `AKIA[0-9A-Z]{16}`},
 ]
 
-// 纯函数: 扫描一段文本, 返回命中的 [{type, value}] 列表
-// 关键词: 被动扫描核心, re.FindAll
+// pure function: scan a piece of text and return the [{type, value}] hits
+// keyword: passive-scan core, re.FindAll
 scanSensitive = func(content) {
     findings = []
     for rule in SENSITIVE_RULES {
@@ -36,14 +37,14 @@ scanSensitive = func(content) {
     return findings
 }
 
-// MITM 被动扫描 hook: 每个新参数组合的流量响应触发一次
-// 关键词: mirrorNewWebsitePathParams, 被动扫描入口
+// MITM passive-scan hook: fires once per response of a new parameter combination
+// keyword: mirrorNewWebsitePathParams, passive-scan entry
 mirrorNewWebsitePathParams = func(isHttps, url, req, rsp, body) {
-    // body 是响应体; 也可对 req 做扫描
+    // body is the response body; req could be scanned too
     findings = scanSensitive(string(body))
     for f in findings {
-        // 命中即产出一条 risk; 真实运行写入 Yakit 风险面板
-        // 关键词: risk.NewRisk, 风险入库
+        // a hit raises one risk; in real operation it is written to the Yakit risk panel
+        // keyword: risk.NewRisk, recording risks
         risk.NewRisk(url,
             risk.title(sprintf("sensitive info leak: %s", f.type)),
             risk.type("info-leak"),
@@ -56,8 +57,8 @@ mirrorNewWebsitePathParams = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
-只验证 scanSensitive 纯逻辑, 不调用 risk(避免自测写库)
+========== self-test block (YAK_MAIN guard) ==========
+Only verifies the pure scanSensitive logic and does not call risk (so the self-test writes nothing to the store)
 */
 func runSelfTest() {
     log.info("start mitm-passive-scan self test")
@@ -83,7 +84,7 @@ func runSelfTest() {
     assert "jwt" in types, "should detect jwt"
     assert "aksk" in types, "should detect aksk"
 
-    // 无敏感内容应零命中
+    // clean content yields no hit
     assert len(scanSensitive("just a plain sentence")) == 0, "clean text should yield no finding"
 
     log.info("mitm-passive-scan self test passed")

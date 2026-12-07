@@ -2,7 +2,7 @@
 name: attack-surface-mapping
 description: >-
   Draw a testable attack surface from one authorized target URL or one
-  application. Use when the user says 攻击面, 供给面, 画攻击面, map the surface,
+  application. Use when the user says "attack surface", "supply surface", "draw the attack surface", map the surface,
   application recon, find the business host, JS inventory, or when the only
   visible page is login. Derive hosts, APIs, keys, and the object graph from
   what the app already exposes. Do not open with directory brute or payload

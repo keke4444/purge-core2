@@ -44,14 +44,14 @@ Update quantity to: -100
 ```
 **Impact**: Receive credit to account, items for free, bank transfers in reverse.
 
-### Decimal Quantity — "0元购" Case
+### Decimal Quantity — "Zero-Cost Purchase" Case
 Real instructor-led case: an e-commerce app accepted **fractional `quantity`** because backend trusted client float values:
 ```json
 // Cart item:
 {"id": 114016, "skuQty": 0.02}
 // Original price ¥500 → final price ¥10
 // Variant on a food delivery app:
-// FoodNum=0.01 → 68元 商品 实付 0.68元
+// FoodNum=0.01 → a ¥68 item paid as ¥0.68
 ```
 Why it works: server multiplies `unit_price * quantity` without enforcing `quantity ∈ Z+`, so a 2% sliver order pays 2% price but ships the full item. Reproduce by intercepting the cart submit → setting `skuQty` / `FoodNum` to `0.02` → finishing checkout.
 
@@ -128,7 +128,7 @@ POST /api/withdraw-funds ← same balance, parallel
 ```
 
 ### Turbo Intruder — Bypassing Per-Number SMS Rate Limit
-Real case: when a normal request returns `"该号码短时间内申请发送短信次数过多，拒绝发送"`, sending the **same payload** with high concurrency through Turbo Intruder defeats the simple counter:
+Real case: when a normal request returns `"too many SMS requests from this number in a short period, sending refused"`, sending the **same payload** with high concurrency through Turbo Intruder defeats the simple counter:
 ```python
 def queueRequests(target, wordlists):
     engine = RequestEngine(endpoint=target.endpoint,
@@ -144,13 +144,13 @@ Result: the per-phone limiter races and many requests slip through, generating m
 ### Multi-Device Concurrent VIP Subscription
 Real case: a service offers **first-month-only discount**. Open the pay sheet on multiple devices (A, B, C) before any payment finishes, then complete each in sequence. Server only checks "is new user?" at the **first** request, so all subsequent requests inherit the discount AND the VIP duration stacks.
 ```
-Normal: 下单 → 支付 → 充值会员 → 第二次下单 → 服务端校验 "已是新人" → 拒绝
-Bypass: 设备A: 进入支付页 (锁定优惠资格)
-        设备B: 进入支付页 (并发锁定)
-        设备A: 完成支付 → VIP +1月 (优惠价)
-        设备B: 完成支付 → VIP +1月 (仍按优惠价)
+Normal: place order → pay → VIP topped up → place second order → server checks "already a new customer" → refuse
+Bypass: device A: open the pay page (locks the discount eligibility)
+        device B: open the pay page (locks it concurrently)
+        device A: complete payment → VIP +1 month (discount price)
+        device B: complete payment → VIP +1 month (still discount price)
 ```
-Same trick works on "补差价升级会员" — concurrent top-ups duplicate the duration credit.
+Same trick works on "pay-the-difference VIP upgrade" — concurrent top-ups duplicate the duration credit.
 
 ### Account Registration Race
 ```
@@ -244,7 +244,7 @@ When auditing Java code, grep for `request.getRequestURI()` paired with `Filter`
 Fraudulent path that deliberately fails real-name authentication to **reopen** the editing flow:
 ```
 1. Submit real-name auth with intentionally wrong cardNumber
-   → server returns "code:200, msg:success, ok:true" but flow shows "驳回 / 等待审核"
+   → server returns "code:200, msg:success, ok:true" but flow shows "rejected / awaiting review"
 2. Because the server marks state as "rejected" but doesn't lock the user, the UI lets the
    account go back into the "edit identity" state
 3. Now resubmit with another (possibly stolen) identity
@@ -513,7 +513,7 @@ The condensed top-impact items below are the "if you have only 30 minutes, hit t
 □ Skip payment step directly to order confirmation  
 □ Server-trusted client status fields (payment_status=paid, success:true)
 □ Refund without return (trigger refund on delivered item via state change)
-□ Multi-device concurrent VIP subscription / 补差价升级
+□ Multi-device concurrent VIP subscription / pay-the-difference upgrade
 □ Currency rounding exploitation (¥0.019 charge → ¥0.02 wallet credit)
 ```
 
@@ -527,7 +527,7 @@ The condensed top-impact items below are the "if you have only 30 minutes, hit t
 □ OAuth account takeover via email match
 □ Register with existing unverified email
 □ Cookie replacement (admin → user / user → another user)
-□ Real-name verification "故意填错" replay-to-reset
+□ Real-name verification "deliberately wrong input" replay-to-reset
 ```
 
 ### Subscriptions / Limits / Resources

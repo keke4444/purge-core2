@@ -1,11 +1,11 @@
 /*
-示例: [全局] mirrorFilteredHTTPFlow 全站过滤后流量聚焦审计
-关键词: 全局热加载, GlobalHotPatch, mirrorFilteredHTTPFlow, 过滤流量, 聚焦审计, 仅观察
-适用场景: 全局只对 "通过过滤规则" 的业务流量做审计 (已剔除静态资源噪声), 适合统计有价值端点
-参考: yak-project-public 009 全局热加载
+Example: [global] mirrorFilteredHTTPFlow - focused audit of filtered traffic site-wide
+Keywords: global hot patch, GlobalHotPatch, mirrorFilteredHTTPFlow, filtered traffic, focused audit, observe only
+Scenario: globally audit only the business traffic that "passes the filter rules" (static-asset noise already removed), which suits counting valuable endpoints
+Reference: yak-project-public 009 global hot patch
 
-签名: mirrorFilteredHTTPFlow(isHttps, url, req, rsp, body) (镜像类无 forward/drop)
-与 mirrorHTTPFlow 区别: 只接收过滤后的流量
+Signature: mirrorFilteredHTTPFlow(isHttps, url, req, rsp, body) (mirror hooks have no forward/drop)
+Difference from mirrorHTTPFlow: it receives only the filtered traffic
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -18,7 +18,7 @@ mirrorFilteredHTTPFlow = func(isHttps, url, req, rsp, body) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global mirror filtered http flow self test")

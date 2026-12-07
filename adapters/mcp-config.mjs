@@ -1,8 +1,8 @@
 /**
- * MCP 配置生成 —— 把 purge MCP server 接进各 agent 的配置文件。
+ * MCP config generation — wires the purge MCP server into each agent's config file.
  *
- * 每个 agent 的 MCP 配置格式不同，这里逐个处理。
- * 只写 JSON / TOML 配置，不动用户的其它设置。
+ * Every agent uses a different MCP config format, handled one by one here.
+ * Only JSON / TOML config is written; no other user settings are touched.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,18 +10,18 @@ import os from 'node:os';
 
 const HOME = (process.env.HOME || process.env.USERPROFILE || '').replace(/\\/g, '/');
 
-/** MCP server 启动命令（绝对路径，避免 PATH 依赖） */
+/** MCP server launch command (absolute path, avoiding PATH dependence) */
 export function serverSpec(serverPath) {
   return { command: process.execPath, args: [serverPath] };
 }
 
-/** 各 agent 的 MCP 配置文件位置与格式 */
+/** MCP config file locations and formats per agent */
 export const MCP_TARGETS = {
   claude: {
     label: 'Claude Code',
     file: () => `${HOME}/.claude.json`,
     format: 'claude-json',
-    note: '用户级 ~/.claude.json 的 mcpServers 段',
+    note: 'The mcpServers section of user-level ~/.claude.json',
   },
   'claude-desktop': {
     label: 'Claude Desktop',
@@ -34,37 +34,37 @@ export const MCP_TARGETS = {
       return `${String(p).replace(/\\/g, '/')}/Claude/claude_desktop_config.json`;
     },
     format: 'claude-json',
-    note: 'claude_desktop_config.json 的 mcpServers 段',
+    note: 'The mcpServers section of claude_desktop_config.json',
   },
   cursor: {
     label: 'Cursor',
     file: () => `${HOME}/.cursor/mcp.json`,
     format: 'claude-json',
-    note: '~/.cursor/mcp.json 的 mcpServers 段',
+    note: 'The mcpServers section of ~/.cursor/mcp.json',
   },
   cline: {
     label: 'Cline',
     file: () => `${HOME}/.cline/mcp_settings.json`,
     format: 'claude-json',
-    note: 'Cline 的 mcp_settings.json',
+    note: 'The mcp_settings.json of Cline',
   },
   continue: {
     label: 'Continue',
     file: () => `${HOME}/.continue/config.json`,
     format: 'continue-json',
-    note: 'Continue 的 mcpServers 数组',
+    note: 'The mcpServers array of Continue',
   },
   codex: {
     label: 'Codex',
     file: () => `${HOME}/.codex/config.toml`,
     format: 'codex-toml',
-    note: '~/.codex/config.toml 的 mcp_servers 表',
+    note: 'The mcp_servers table of ~/.codex/config.toml',
   },
   gemini: {
     label: 'Gemini CLI',
     file: () => `${HOME}/.gemini/settings.json`,
     format: 'claude-json',
-    note: '~/.gemini/settings.json 的 mcpServers 段',
+    note: 'The mcpServers section of ~/.gemini/settings.json',
   },
 };
 
@@ -74,7 +74,7 @@ export function listMcpTargets() {
 
 const ENTRY_NAME = 'purge';
 
-/** 生成某格式的配置片段（用于展示 / 手动粘贴） */
+/** Generate a config snippet in a given format (for display / manual pasting) */
 export function snippetFor(format, serverPath) {
   const spec = serverSpec(serverPath);
   if (format === 'claude-json') {
@@ -91,7 +91,7 @@ export function snippetFor(format, serverPath) {
   return JSON.stringify({ mcpServers: { [ENTRY_NAME]: spec } }, null, 2);
 }
 
-/** 读 JSON（容忍注释与尾逗号不处理，出错返回 null） */
+/** Read JSON (comments and trailing commas are not handled; returns null on error) */
 function readJson(fp) {
   try {
     const t = fs.readFileSync(fp, 'utf8').replace(/^\uFEFF/, '');
@@ -107,12 +107,12 @@ function atomicWrite(fp, text) {
 }
 
 /**
- * 写入 MCP 配置。
+ * Write the MCP config.
  * @returns { action, file, entry, snippet }
  */
 export function installMcp(targetId, serverPath, options = {}) {
   const t = MCP_TARGETS[targetId];
-  if (!t) throw new Error(`未知 MCP 目标：${targetId}。可用：${Object.keys(MCP_TARGETS).join(', ')}`);
+  if (!t) throw new Error(`Unknown MCP target: ${targetId}. Available: ${Object.keys(MCP_TARGETS).join(', ')}`);
   const file = t.file();
   const spec = serverSpec(serverPath);
   const snippet = snippetFor(t.format, serverPath);
@@ -144,12 +144,12 @@ export function installMcp(targetId, serverPath, options = {}) {
     return { action: exist ? 'updated' : 'installed', file, entry: ENTRY_NAME, snippet };
   }
 
-  // claude-json 族
+  // claude-json family
   const cfg = readJson(file) || {};
   cfg.mcpServers = cfg.mcpServers && typeof cfg.mcpServers === 'object' ? cfg.mcpServers : {};
   const existed = Boolean(cfg.mcpServers[ENTRY_NAME]);
   cfg.mcpServers[ENTRY_NAME] = spec;
-  // 备份
+  // Backup
   if (!options.noBackup && fs.existsSync(file)) {
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     try { fs.copyFileSync(file, `${file}.bak.${ts}`); } catch { /* ignore */ }
@@ -158,10 +158,10 @@ export function installMcp(targetId, serverPath, options = {}) {
   return { action: existed ? 'updated' : 'installed', file, entry: ENTRY_NAME, snippet };
 }
 
-/** 摘掉 MCP 配置 */
+/** Remove the MCP config */
 export function uninstallMcp(targetId) {
   const t = MCP_TARGETS[targetId];
-  if (!t) throw new Error(`未知 MCP 目标：${targetId}`);
+  if (!t) throw new Error(`Unknown MCP target: ${targetId}`);
   const file = t.file();
   if (!fs.existsSync(file)) return { action: 'missing', file };
 
@@ -192,7 +192,7 @@ export function uninstallMcp(targetId) {
   return { action: 'removed', file };
 }
 
-/** 检查 MCP 配置状态 */
+/** Check MCP config status */
 export function inspectMcp(targetId) {
   const t = MCP_TARGETS[targetId];
   if (!t) return { file: null, installed: false };

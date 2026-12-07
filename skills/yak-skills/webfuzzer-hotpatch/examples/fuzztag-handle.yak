@@ -1,15 +1,15 @@
 /*
-示例: [工具] 自定义 fuzz tag 计算哈希 (MD5/SHA1/SHA256/SM3)
-关键词: fuzz tag, Web Fuzzer 热加载, yak tag, MD5, SHA256, SM3, payload 变形
-适用场景: 在数据包里用 {{yak(hash|算法,明文)}} 动态计算哈希, 常用于签名/弱口令哈希爆破
-参考: yak-project-public 252 (2022-10-20) 用 Fuzztag 生成与变形 Payload; 160 FuzzTag 全解
+Example: [tool] custom fuzz tag that computes hashes (MD5/SHA1/SHA256/SM3)
+Keywords: fuzz tag, Web Fuzzer hot patch, yak tag, MD5, SHA256, SM3, payload mutation
+Scenario: compute a hash dynamically inside a packet with {{yak(hash|algo,plaintext)}}, commonly for signatures or weak-password hash brute force
+Reference: yak-project-public 252 (2022-10-20) generating and mutating payloads with Fuzztag; 160 FuzzTag in full
 
-用法: 在 Web Fuzzer 数据包中写 {{yak(hash|md5,admin)}} / {{yak(hash|sm3,test)}}
-机制: 热加载里定义的普通函数即可作为 {{yak(函数名|参数)}} 标签被调用, 返回数组每个元素是一个 payload
+Usage: in a Web Fuzzer packet write {{yak(hash|md5,admin)}} / {{yak(hash|sm3,test)}}
+Mechanism: any ordinary function defined in the hot patch can be called as a {{yak(function|args)}} tag, and each element of the returned array is one payload
 */
 
 // ===== HOT PATCH TEMPLATE START =====
-// 第一个参数是算法名, 第二个是明文, 用逗号分隔
+// the first argument is the algorithm name, the second the plaintext, separated by a comma
 hash = func(param) {
     parts = str.SplitN(param, ",", 2)
     if len(parts) < 2 {
@@ -25,7 +25,7 @@ hash = func(param) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start fuzztag hash self test")

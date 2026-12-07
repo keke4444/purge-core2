@@ -1,11 +1,11 @@
 /*
-示例: [全局] afterRequest 全站统一响应审计标记
-关键词: 全局热加载, GlobalHotPatch, afterRequest, 返回值提交, 响应回写前
-适用场景: 在响应回写前的最后时刻, 全站统一补一个审计头 (含状态码), 用 return 提交
-参考: yak-project-public 009 全局热加载
+Example: [global] afterRequest - site-wide unified response audit marker
+Keywords: global hot patch, GlobalHotPatch, afterRequest, commit via return value, before response write-back
+Scenario: at the last moment before a response is written back, add a unified audit header site-wide (including the status code), committed with return
+Reference: yak-project-public 009 global hot patch
 
-签名: afterRequest(isHttps, oreq, req, orsp, rsp) -> return rsp (用返回值提交, 不是 forward)
-全局先执行, 模块 afterRequest 后执行
+Signature: afterRequest(isHttps, oreq, req, orsp, rsp) -> return rsp (committed through the return value, not forward)
+Global runs first, the module afterRequest runs afterwards
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -15,7 +15,7 @@ afterRequest = func(isHttps, oreq, req, orsp, rsp) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
+========== self-test block (YAK_MAIN guard) ==========
 */
 func runSelfTest() {
     log.info("start global after request audit self test")

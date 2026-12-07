@@ -1,13 +1,13 @@
 /*
-示例: [入库] hijackSaveHTTPFlow 敏感关键字打标签 + 染色
-关键词: hijackSaveHTTPFlow, MITM 热加载, 入库改写, AddTag, 流量染色, 敏感词
-适用场景: 流量写入 History 数据库前, 根据命中的关键字给 flow 打 tag 并染色, 便于在历史中检索定位
-参考: yak-project-public 031 (2025-10-17) MITM 热加载全流程解析 数据包存储处理类
+Example: [store] hijackSaveHTTPFlow - tag and colour on sensitive keywords
+Keywords: hijackSaveHTTPFlow, MITM hot patch, store-time rewrite, AddTag, traffic colouring, sensitive keywords
+Scenario: before a flow is written into the History database, tag and colour it based on matched keywords, so it is easy to search and locate in History
+Reference: yak-project-public 031 (2025-10-17) full walkthrough of the MITM hot patch, packet-store processing family
 
-签名: hijackSaveHTTPFlow(flow, modify, drop)
-  - flow.Request / flow.Response 是 codec.StrconvQuote 之后的字符串, 需 Unquote 取原文
-  - 染色用 flow.Red()/Orange()/Yellow()/... , 打标签用 flow.AddTag(name)
-  - 必须调用 modify(flow) 提交修改, 否则改动不入库
+Signature: hijackSaveHTTPFlow(flow, modify, drop)
+  - flow.Request / flow.Response are strings after codec.StrconvQuote; Unquote them to get the raw text
+  - colour with flow.Red()/Orange()/Yellow()/... and tag with flow.AddTag(name)
+  - you must call modify(flow) to commit the change, or nothing is recorded
 */
 
 // ===== HOT PATCH TEMPLATE START =====
@@ -43,8 +43,8 @@ hijackSaveHTTPFlow = func(flow, modify, drop) {
 }
 
 /*
-========== 自测块 (YAK_MAIN 守卫) ==========
-用 map 模拟 *yakit.HTTPFlow, 把 AddTag 与颜色方法 stub 出来观察调用
+========== self-test block (YAK_MAIN guard) ==========
+Emulate *yakit.HTTPFlow with a map, stubbing AddTag and the colour methods to observe the calls
 */
 func runSelfTest() {
     log.info("start save flow tag color self test")
