@@ -1,0 +1,74 @@
+purge-core2
+===========
+
+从 dsh-purge 提取的破甲规则与渗透作战能力，跨 agent 通用。
+本版移除了整套计分体系（无得分点、无分值、无封顶去重、无加分）。
+
+上游项目：https://github.com/ZiDuNet/dsh-purge
+原作者：HunYiSage
+上游许可：Apache License 2.0
+
+## 提取并改写的内容
+
+  rules/                    规则文本
+                            取自上游 multi-client/core/*.md 与 presets/overlays/*.md
+
+  data/facts.mjs            数据模型
+                            从 lib/redteam/store-core.js（5,428 行）提取语义，
+                            存储层由 SQLite 改为 JSON 文件；
+                            移除计分表与计分方法，保留资产/漏洞/战果/证据/攻击链
+
+  data/tools.mjs            60 个工具定义
+                            从 lib/redteam/tools.js（2,260 行 / 64 个工具）逐个改写：
+                            去掉 ctx/defineTool/会话绑定，改为显式 engagement 参数；
+                            移除 5 个计分工具（score_list/score_hit/score_point_save/
+                            score_board/score_report），另新增 engagement_use
+                            保留全部真实性纪律：provenance 必填、entry_kind 不许 self-only、
+                            一句话马不算入口、tool 必须写实际命令
+
+  data/knowledge.mjs        知识库
+                            从 store-core.js 的 poc 表 + FTS5 提取语义，
+                            改为 JSON + 关键词打分；code 优先用 CVE 号
+
+  data/evidence.mjs         证据账本
+                            从 lib/redteam/evidence-ledger.mjs（507 行）提取，
+                            保留内容寻址 ev_id（SHA-256 规范化）+ 四档置信度 + 未解问题
+
+  skills/roles/             6 个角色稿
+                            从 store-core.js 的 DEFAULT_PROMPTS 提取，
+                            公共纪律段（COMMON_*）已展开
+
+  skills/redteam/           28 个渗透实战技能（原样搬入）
+  skills/hack-skills/       103 个攻击 playbook（MIT，原 yaklang/hack-skills）
+  skills/yak-skills/        12 个 Yaklang 技能（MIT，原 yaklang/yak-skills）
+  skills/purge*/            4 个 purge 技能（原 multi-client/plugins）
+
+## 本包新增
+
+  adapters/hosts.mjs        12 个宿主适配器（原 multi-client 只支持 2 个）
+  adapters/inject.mjs       规则注入引擎（幂等/可逆/自动备份）
+  adapters/mcp-config.mjs   7 个 agent 的 MCP 配置生成
+  cli/purge.mjs             零依赖 CLI
+  mcp/server.mjs            手写 JSON-RPC 2.0 MCP server
+  data/runner.mjs           工具执行器 + 技能自检 + 角色稿加载
+
+## 本版移除（相对 purge-core）
+
+  data/score.mjs                            计分规则（26 得分点 / 25 规则）
+  5 个计分工具                              score_list / score_hit / score_point_save
+                                            / score_board / score_report
+  facts.json 里的 score_hits 字段            以及 addScoreHit / scoreBoard
+                                            / listScorePointsFull / saveScorePoint
+  chain_add 的 point_code/points/evidence    连带计分逻辑
+  报告里的总分与得分明细                      改为纯技术报告
+
+## 未包含（与 DSH 宿主强耦合）
+
+  lib/core.js                        宿主源码补丁引擎（9,040 行，改 @deepseek-ai/* 源码）
+  lib/index.js                       Cordis 插件入口（2,999 行）
+  lib/redteam/ui.js                  DSH HTTP 桥（1,159 行）
+  lib/desktop.js                     桌面端 asar 解包与重启编排（2,008 行）
+  所有 SQLite 实现                   改为 JSON
+  浏览器 UI                          client.js（9,678 行）
+
+本产品按 Apache License 2.0 分发，保留上游版权与署名。
