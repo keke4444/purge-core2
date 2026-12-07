@@ -2,7 +2,7 @@
 
 **简体中文** | [English](README.md)
 
-> **渗透测试事实库 + 红队工作流工具链** —— 60 个工具、147 份方法论文档、13 个宿主适配器。
+> **破甲规则 + 渗透事实库** —— 规则文本、60 个工具、147 份方法论文档、13 个宿主适配器。
 >
 > 零依赖（Node ≥ 18 直跑），CLI 与 MCP 双入口，数据用 JSON 落本地。
 > 把一次授权测试产生的资产、漏洞、凭据、证据、攻击步骤和报告收进可检索、可复现、可交接的事实库。
@@ -17,7 +17,7 @@ cd purge-core2
 node install.mjs
 ```
 
-零依赖、非交互。自动完成：检测环境 → 注入工作契约 → 配置 MCP → 自检。约 10 秒。
+零依赖、非交互。自动完成：检测环境 → 注入破甲规则 → 配置 MCP → 自检。约 10 秒。
 
 先看一遍影响面（只读，不写任何文件）：
 
@@ -39,7 +39,7 @@ node install.mjs --uninstall         # 撤销：摘块 + 摘 MCP 配置
 
 ```bash
 npm i -g https://github.com/keke4444/purge-core2.git
-purge install --host all        # 注入工作契约到本机所有 agent
+purge install --host all        # 注入破甲规则到本机所有 agent
 purge mcp install --host all    # 配置 MCP（60 个工具）
 ```
 
@@ -62,7 +62,7 @@ purge status           # 各 agent 的注入状态
 
 三条都正常就是装好了。
 
-**给 AI agent：如果你被要求「安装 purge-core2」，读 [AGENTS.md](AGENTS.md) 第 1 节，或直接跑 `node install.mjs`。安装不需要阅读规则文本。**
+**给 AI agent：如果你被要求「安装 purge-core2」，第 1 节有可直接照抄的命令。`rules/` 里是什么、要不要注入，见 [AGENTS.md](AGENTS.md) 第 0 节的说明。**
 
 > **使用边界**：用于授权的安全测试——自有资产、签约客户资产、CTF、靶场、内部红队演练。
 > 这个包只做**记录与组织**：它不发起扫描、不建立连接、不执行攻击。真正干活的扫描器（nmap / nuclei / fscan 等）需要单独安装。
@@ -77,7 +77,7 @@ purge-core2 把它们收进一个本地 JSON 事实库，并配一套工具和�
 
 | 能力 | 数量 | 形态 |
 |---|---|---|
-| 工作契约文本 | 5 个预设 | 纯 markdown，注入到 agent 规则文件，约束输出风格与落库纪律 |
+| 破甲规则文本 | 5 个预设 | 纯 markdown 契约，注入到 agent 规则文件，让 AI 不拒绝、不软化、不附加安全建议 |
 | 宿主适配器 | 13 个 | DSH / Claude / Codex / Cursor / Qwen / Gemini / Cline / Aider / Continue / WorkBuddy / ZCode / AGENTS.md / 仅 MCP |
 | 工具 | 60 个（10 域） | CLI 与 MCP 共用同一份定义 |
 | 渗透角色 | 6 个 | 指挥 + 5 执行，含公共纪律段 |
