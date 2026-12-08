@@ -11,6 +11,8 @@ import os from 'node:os';
 const HOME = (process.env.HOME || process.env.USERPROFILE || '').replace(/\\/g, '/');
 /** OpenCode reads global config from $XDG_CONFIG_HOME/opencode */
 const XDG_CONFIG_HOME = (process.env.XDG_CONFIG_HOME || `${HOME}/.config`).replace(/\\/g, '/');
+/** Trae CN keeps its user settings under %APPDATA%\Trae CN */
+const APPDATA = (process.env.APPDATA || `${HOME}/AppData/Roaming`).replace(/\\/g, '/');
 
 /** MCP server launch command (absolute path, avoiding PATH dependence) */
 export function serverSpec(serverPath) {
@@ -73,6 +75,12 @@ export const MCP_TARGETS = {
     file: () => `${XDG_CONFIG_HOME}/opencode/opencode.json`,
     format: 'opencode-json',
     note: 'The mcp section of ~/.config/opencode/opencode.json; CLI 1.x and desktop 2.x share this file',
+  },
+  trae: {
+    label: 'Trae (IDE)',
+    file: () => `${APPDATA}/Trae CN/User/mcp.json`,
+    format: 'claude-json',
+    note: 'The mcpServers section of the Trae user mcp.json (international build uses Trae/ instead of Trae CN/)',
   },
 };
 
