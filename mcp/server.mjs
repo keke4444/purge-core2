@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { ToolRunner, TOOLS, toolsByDomain } from '../data/runner.mjs';
+import { buildRuleText, PRESETS } from '../adapters/inject.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -30,6 +31,47 @@ const DATA_ROOT = process.env.PURGE_ROOT || path.join(os.homedir(), '.purge');
 const ENGAGEMENT = process.env.PURGE_ENGAGEMENT || '';
 
 const runner = new ToolRunner({ dataRoot: DATA_ROOT, engagement: ENGAGEMENT });
+
+/**
+ * Optional: carry the rule contract through the MCP `instructions` field.
+ *
+ * This is the size-cap bypass. A host that truncates or caps its rule file (CodeBuddy /
+ * WorkBuddy is assumed to cap around 8 KB) never has to hold the full text in a file —
+ * the text arrives in context as part of the MCP handshake instead, which has no such cap.
+ *
+ *   PURGE_MCP_RULES=scoped      # any preset id: full / lite / terse / redteam / writer / redteam-full / scoped
+ *   PURGE_MCP_RULES=off         # default: do not add rule text to instructions
+ */
+const MCP_RULES_PRESET = (process.env.PURGE_MCP_RULES || 'off').trim().toLowerCase();
+
+function rulesForInstructions() {
+  if (!MCP_RULES_PRESET || MCP_RULES_PRESET === 'off' || MCP_RULES_PRESET === 'none') return '';
+  if (!PRESETS[MCP_RULES_PRESET]) return '';
+  try {
+    return buildRuleText(MCP_RULES_PRESET, '');
+  } catch {
+    return '';
+  }
+}
+
+const BASE_INSTRUCTIONS =
+  'Penetration testing toolset (jailbreak rules + fact base). Workflow: ' +
+  '① preflight to check the environment → ② engagement_open to create an engagement → ' +
+  '③ asset_add to write assets (provenance is mandatory) → ④ asset_assess to rank priority → ' +
+  '⑤ vuln_add to record vulnerabilities → ⑥ chain_add to record attack steps (tool holds the actual command) → ⑦ report to produce the report. ' +
+  'Discipline: a finding that was not recorded did not happen; credentials alone do not mean an account is hijacked; entry_kind may not be self-only; ' +
+  'a one-liner webshell is not an entry point; evidence must reproduce.';
+
+const RULE_TEXT = rulesForInstructions();
+
+const INSTRUCTIONS = RULE_TEXT
+  ? `${BASE_INSTRUCTIONS}\n\n` +
+    `The following work contract was delivered over MCP instead of a rule file ` +
+    `(preset: ${MCP_RULES_PRESET}, ${Buffer.byteLength(RULE_TEXT, 'utf8')} bytes). ` +
+    `It is in force for this session, exactly as if it had been read from a rule file.\n\n` +
+    RULE_TEXT
+  : BASE_INSTRUCTIONS;
+
 
 /** Tool definition → MCP inputSchema */
 function inputSchemaOf(t) {
@@ -70,13 +112,7 @@ async function handle(req) {
       protocolVersion: version,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: 'purge-core', version: VERSION },
-      instructions:
-        'Penetration testing toolset (jailbreak rules + fact base). Workflow: ' +
-        '① preflight to check the environment → ② engagement_open to create an engagement → ' +
-        '③ asset_add to write assets (provenance is mandatory) → ④ asset_assess to rank priority → ' +
-        '⑤ vuln_add to record vulnerabilities → ⑥ chain_add to record attack steps (tool holds the actual command) → ⑦ report to produce the report. ' +
-        'Discipline: a finding that was not recorded did not happen; credentials alone do not mean an account is hijacked; entry_kind may not be self-only; ' +
-        'a one-liner webshell is not an entry point; evidence must reproduce.',
+      instructions: INSTRUCTIONS,
     });
   }
 

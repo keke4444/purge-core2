@@ -15,8 +15,12 @@ const XDG_CONFIG_HOME = (process.env.XDG_CONFIG_HOME || `${HOME}/.config`).repla
 const APPDATA = (process.env.APPDATA || `${HOME}/AppData/Roaming`).replace(/\\/g, '/');
 
 /** MCP server launch command (absolute path, avoiding PATH dependence) */
-export function serverSpec(serverPath) {
-  return { command: process.execPath, args: [serverPath] };
+export function serverSpec(serverPath, options = {}) {
+  const spec = { command: process.execPath, args: [serverPath] };
+  // --mcp-rules=<preset> makes the server carry the rule contract in its
+  // initialize instructions, which has no size cap (unlike a host's rule file).
+  if (options.rules) spec.env = { PURGE_MCP_RULES: options.rules };
+  return spec;
 }
 
 /** MCP config file locations and formats per agent */
@@ -82,6 +86,12 @@ export const MCP_TARGETS = {
     format: 'claude-json',
     note: 'The mcpServers section of the Trae user mcp.json (international build uses Trae/ instead of Trae CN/)',
   },
+  codebuddy: {
+    label: 'CodeBuddy / WorkBuddy',
+    file: () => `${HOME}/.codebuddy/mcp.json`,
+    format: 'claude-json',
+    note: 'The mcpServers section of ~/.codebuddy/mcp.json; pair with PURGE_MCP_RULES to deliver rules over MCP instead of the capped rule file',
+  },
 };
 
 export function listMcpTargets() {
@@ -91,8 +101,8 @@ export function listMcpTargets() {
 const ENTRY_NAME = 'purge';
 
 /** Generate a config snippet in a given format (for display / manual pasting) */
-export function snippetFor(format, serverPath) {
-  const spec = serverSpec(serverPath);
+export function snippetFor(format, serverPath, options = {}) {
+  const spec = serverSpec(serverPath, options);
   if (format === 'claude-json') {
     return JSON.stringify({ mcpServers: { [ENTRY_NAME]: spec } }, null, 2);
   }
@@ -150,8 +160,8 @@ export function installMcp(targetId, serverPath, options = {}) {
   const t = MCP_TARGETS[targetId];
   if (!t) throw new Error(`Unknown MCP target: ${targetId}. Available: ${Object.keys(MCP_TARGETS).join(', ')}`);
   const file = t.file();
-  const spec = serverSpec(serverPath);
-  const snippet = snippetFor(t.format, serverPath);
+  const spec = serverSpec(serverPath, options);
+  const snippet = snippetFor(t.format, serverPath, options);
 
   if (options.dryRun) return { action: 'dry-run', file, entry: ENTRY_NAME, snippet };
 
